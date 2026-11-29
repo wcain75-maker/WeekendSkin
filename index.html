@@ -1,5 +1,8 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Skins Card</title>
-<meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
 <style>
@@ -25,6 +28,10 @@
   --flag:#ee6f5c; --birdie:#ee6f5c; --bogey:#93b8ee; --warn:#e3a84d; --ok:#7fd19c;
   --tile:#ece8d8; --tile-ink:#121c2e; --board-muted:#b4c0d8; --tee-c:#e9e7dd; color-scheme:dark}
 *{box-sizing:border-box}
+html{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0}
+img{max-width:100%}
+[hidden]{display:none!important}
 body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:14px;line-height:1.45}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--green)}
 .wrap{max-width:1240px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
@@ -203,6 +210,12 @@ button.size:hover:not(:disabled){border-color:var(--gold)}
 button.size[aria-checked="true"]{background:var(--green);border-color:var(--gold);color:var(--green-ink);box-shadow:0 0 0 2px var(--gold-soft)}
 button.size[aria-checked="true"] svg{color:var(--gold)}
 button.size[aria-checked="true"] .t{color:var(--board-muted)}
+.acct{font-family:var(--display);font-weight:700;font-size:15px;letter-spacing:.08em;text-transform:uppercase;color:var(--green);background:var(--gold-soft);text-decoration:none;padding:5px 14px;border-radius:999px}
+.acct:hover{background:var(--gold);color:var(--green-ink)}
+.banner a{color:var(--fairway);font-weight:600}
+.authbox{max-width:440px}
+.authbox input{width:100%}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:12px;word-break:break-all}
 .confirm{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom,0px));background:var(--green);color:var(--green-ink);border:1px solid var(--gold);padding:10px 18px;border-radius:999px;font-size:13px;font-weight:500;z-index:20;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.show{opacity:1}
@@ -226,6 +239,7 @@ details summary{cursor:pointer;font-weight:600}
           <select id="roundSel"></select>
         </label>
         <span id="modePill" class="pill"></span>
+        <a id="acctLink" class="acct" href="#account">Sign in</a>
       </div>
     </div>
     <nav class="tabs" id="tabs">
@@ -241,6 +255,7 @@ details summary{cursor:pointer;font-weight:600}
 <main class="wrap" id="app"><div class="empty"><b>Loading the clubhouse…</b>Connecting to saved players and rounds.</div></main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 (() => {
 "use strict";
@@ -320,34 +335,171 @@ function roundWinnings(round){
   return res;
 }
 
-/* ---------- store: claude db when available, this browser otherwise ---------- */
-const S = { players: {}, rounds: {}, course: null, mode: "loading", ready: {players: false, rounds: false, course: false} };
-let db = null;
-const LKEY = "skins-card-local-v1";
-function localLoad(){ const d = lsGet(LKEY, {}); S.players = d.players || {}; S.rounds = d.rounds || {}; S.course = d.course || null; }
-function localSave(){ lsSet(LKEY, {players: S.players, rounds: S.rounds, course: S.course}); }
-function deepMerge(a, b){ for (const [k, v] of Object.entries(b)){ if (v && typeof v === "object" && !Array.isArray(v) && a[k] && typeof a[k] === "object" && !Array.isArray(a[k])) deepMerge(a[k], v); else a[k] = v; } return a; }
-const store = {
-  async savePlayer(p){ const k = keyOf(p.playerId); if (db) await db.doc("players/" + k).set(p); else { S.players[k] = p; localSave(); changed(); } },
-  async deletePlayer(k){ if (db) await db.doc("players/" + k).delete(); else { delete S.players[k]; localSave(); changed(); } },
-  async saveRound(r){ if (db) await db.doc("rounds/" + r.id).set(r); else { S.rounds[r.id] = structuredClone(r); localSave(); changed(); } },
-  async patchRound(id, patch){ if (db) await db.doc("rounds/" + id).update(patch); else { deepMerge(S.rounds[id], structuredClone(patch)); localSave(); changed(); } },
-  async deleteRound(id){ if (db) await db.doc("rounds/" + id).delete(); else { delete S.rounds[id]; localSave(); changed(); } },
-  async saveCourse(c){ if (db) await db.doc("config/course").set(c); else { S.course = c; localSave(); changed(); } },
-};
-async function boot(){
-  let api = null;
-  if (window.claude?.use){ try { api = await window.claude.use("db"); } catch { api = null; } }
-  if (!api){ S.mode = "local"; localLoad(); S.ready = {players: true, rounds: true, course: true}; changed(); return; }
-  db = api; S.mode = "cloud";
-  const slow = setTimeout(() => { if (!allReady()){ S.slow = true; changed(); } }, 10000);
-  const done = () => { if (allReady()){ clearTimeout(slow); S.slow = false; } changed(); };
-  const fail = e => { S.error = e?.code || "unavailable"; clearTimeout(slow); changed(); };
-  db.collection("players").onSnapshot(s => { const m = {}; s.docs.forEach(d => m[d.id] = d.data()); S.players = m; if (!s.metadata.fromCache) S.ready.players = true; done(); }, fail);
-  db.collection("rounds").onSnapshot(s => { const m = {}; s.docs.forEach(d => m[d.id] = structuredClone(d.data())); S.rounds = m; if (!s.metadata.fromCache) S.ready.rounds = true; done(); }, fail);
-  db.doc("config/course").onSnapshot(d => { S.course = d.exists ? d.data() : null; if (!d.metadata.fromCache) S.ready.course = true; done(); }, fail);
+/* ---------- store: Supabase (Postgres) ---------- */
+// The publishable key is meant to be public; row level security decides who can change data.
+const SB_URL = "https://mkljlcfgmavkccnqrjks.supabase.co";
+const SB_KEY = "sb_publishable_bHYU7vwGsX5tKkPQ8VgRTQ_EIBPfyCc";
+const S = { players: {}, rounds: {}, course: null, mode: "loading", user: null, organizer: false, live: false };
+let sb = null;
+
+const toPlayer = row => ({playerId: row.player_id, name: row.name, handicap: Number(row.handicap), demo: !!row.demo});
+const toCourse = row => ({name: row.name, par: row.par.map(Number), si: row.si.map(Number)});
+function applyRound(row){
+  const r = S.rounds[row.id] ||= {id: row.id, signups: [], teams: [], scores: {}, pins: {}, _rp: {}};
+  Object.assign(r, {date: row.play_date, courseName: row.course_name, par: row.par.map(Number), si: row.si.map(Number), expected: row.expected, net: row.net, status: row.status, payout: row.payout || {}, drawnAt: row.drawn_at ? Date.parse(row.drawn_at) : null, createdAt: Date.parse(row.created_at || new Date().toISOString())});
 }
-const allReady = () => S.ready.players && S.ready.rounds && S.ready.course;
+function rebuildRound(r){
+  const rows = Object.values(r._rp).sort((a, b) => String(a.signed_up_at || "").localeCompare(String(b.signed_up_at || "")));
+  r.signups = rows.map(x => ({pid: x.player_id, hcp: Number(x.hcp)}));
+  const n = Math.max(0, ...rows.map(x => x.team || 0));
+  r.teams = Array.from({length: n}, (_, i) => ({name: "Team " + (i + 1), members: []}));
+  rows.filter(x => x.team).forEach(x => r.teams[x.team - 1].members.push({pid: x.player_id, hcp: Number(x.hcp), tier: x.tier}));
+  r.teams.forEach(t => t.members.sort((a, b) => (a.tier || "Z").localeCompare(b.tier || "Z")));
+  r.teams = r.teams.filter(t => t.members.length);
+}
+function applyRP(row, del){ const r = S.rounds[row.round_id]; if (!r) return; if (del) delete r._rp[row.player_id]; else r._rp[row.player_id] = {...r._rp[row.player_id], ...row}; rebuildRound(r); }
+function applyScore(row, del){ const r = S.rounds[row.round_id]; if (!r) return; const a = r.scores[row.player_id] ||= Array(18).fill(null); a[row.hole - 1] = del ? null : row.strokes; }
+function applyPin(row, del){ const r = S.rounds[row.round_id]; if (!r) return; r.pins[row.hole - 1] = del ? null : row.player_id; }
+function applyChange(table, row, del){
+  if (table === "players"){ if (del) delete S.players[keyOf(row.player_id)]; else S.players[keyOf(row.player_id)] = toPlayer(row); }
+  else if (table === "courses"){ if (!del) S.course = toCourse(row); }
+  else if (table === "rounds"){ if (del) delete S.rounds[row.id]; else applyRound(row); }
+  else if (table === "round_players") applyRP(row, del);
+  else if (table === "scores") applyScore(row, del);
+  else if (table === "pins") applyPin(row, del);
+}
+let changeQueued = false;
+function queueChanged(){ if (changeQueued) return; changeQueued = true; requestAnimationFrame(() => { changeQueued = false; changed(); }); }
+
+async function fetchAll(table){
+  const out = [];
+  for (let from = 0; ; from += 1000){
+    const {data, error} = await sb.from(table).select("*").range(from, from + 999);
+    if (error) throw error;
+    out.push(...data);
+    if (data.length < 1000) return out;
+  }
+}
+async function loadAll(){
+  const [players, courses, rounds, rps, scores, pins] = await Promise.all(["players", "courses", "rounds", "round_players", "scores", "pins"].map(fetchAll));
+  S.players = {}; S.rounds = {};
+  players.forEach(x => applyChange("players", x)); courses.forEach(x => applyChange("courses", x));
+  rounds.forEach(x => applyChange("rounds", x)); rps.forEach(x => applyChange("round_players", x));
+  scores.forEach(x => applyChange("scores", x)); pins.forEach(x => applyChange("pins", x));
+}
+async function onAuth(session){
+  S.user = session?.user || null;
+  S.organizer = false;
+  if (S.user){ const {data, error} = await sb.rpc("claim_organizer"); S.organizer = !error && !!data; }
+  queueChanged();
+}
+async function boot(){
+  if (!window.supabase?.createClient){ S.mode = "error"; S.error = "library"; changed(); return; }
+  sb = window.supabase.createClient(SB_URL, SB_KEY);
+  sb.auth.onAuthStateChange((_ev, session) => { setTimeout(() => onAuth(session), 0); });
+  const slow = setTimeout(() => { if (S.mode === "loading"){ S.slow = true; changed(); } }, 10000);
+  sb.channel("skins-live")
+    .on("postgres_changes", {event: "*", schema: "public"}, p => { const del = p.eventType === "DELETE"; applyChange(p.table, del ? p.old : p.new, del); queueChanged(); })
+    .subscribe(status => {
+      const was = S.live; S.live = status === "SUBSCRIBED";
+      if (S.live && !was && S.mode === "cloud") loadAll().then(queueChanged).catch(() => {}); // catch up after a reconnect
+      queueChanged();
+    });
+  try { await loadAll(); S.mode = "cloud"; S.error = null; }
+  catch (e){ S.mode = "cloud"; S.error = e?.code || "unavailable"; }
+  clearTimeout(slow); S.slow = false;
+  changed();
+}
+
+function needOrganizer(){ if (!S.organizer) throw {code: "auth"}; }
+async function run(q){ const {error} = await q; if (error) throw error; }
+function errMsg(e){
+  if (e?.code === "auth" || e?.code === "42501") return "Sign in as an organizer to make changes.";
+  if (e?.code === "23503") return "That player has played in rounds, so they can't be removed.";
+  if (e?.code === "23505") return "That ID is already taken.";
+  return "That didn't save. Check your connection and try again.";
+}
+const store = {
+  async savePlayer(p){ return store.savePlayers([p]); },
+  async savePlayers(list){
+    needOrganizer();
+    const rows = list.map(p => ({player_id: String(p.playerId).trim(), name: p.name, handicap: Number(p.handicap) || 0, demo: !!p.demo}));
+    await run(sb.from("players").upsert(rows));
+    rows.forEach(x => applyChange("players", x)); queueChanged();
+  },
+  async deletePlayer(k){
+    needOrganizer();
+    const pid = S.players[k]?.playerId; if (!pid) return;
+    await run(sb.from("players").delete().eq("player_id", pid));
+    delete S.players[k]; queueChanged();
+  },
+  async clearDemo(){
+    needOrganizer();
+    const ids = Object.values(S.players).filter(p => p.demo).map(p => p.playerId);
+    for (let i = 0; i < ids.length; i += 100){ const part = ids.slice(i, i + 100); await run(sb.from("round_players").delete().in("player_id", part)); await run(sb.from("players").delete().in("player_id", part)); }
+    await loadAll(); queueChanged();
+  },
+  async saveRound(r){
+    needOrganizer();
+    const row = {id: r.id, play_date: r.date, course_name: r.courseName, par: r.par, si: r.si, expected: r.expected, net: !!r.net, status: r.status, payout: r.payout, created_at: new Date().toISOString()};
+    await run(sb.from("rounds").insert(row));
+    applyRound(row); queueChanged();
+  },
+  async deleteRound(id){ needOrganizer(); await run(sb.from("rounds").delete().eq("id", id)); delete S.rounds[id]; queueChanged(); },
+  async patchRound(id, patch){
+    needOrganizer();
+    const r = S.rounds[id]; if (!r) return;
+    const upd = {};
+    if ("expected" in patch) upd.expected = patch.expected;
+    if ("net" in patch) upd.net = patch.net;
+    if ("status" in patch) upd.status = patch.status;
+    if ("drawnAt" in patch) upd.drawn_at = patch.drawnAt ? new Date(patch.drawnAt).toISOString() : null;
+    if ("payout" in patch) upd.payout = {...r.payout, ...patch.payout};
+    if (Object.keys(upd).length){
+      await run(sb.from("rounds").update(upd).eq("id", id));
+      Object.assign(r, {expected: upd.expected ?? r.expected, net: upd.net ?? r.net, status: upd.status ?? r.status, payout: upd.payout ?? r.payout});
+      if ("drawnAt" in patch) r.drawnAt = patch.drawnAt;
+    }
+    if (patch.signups){
+      const want = new Map(patch.signups.map(s => [s.pid, s])), have = new Set(Object.keys(r._rp));
+      const add = [...want.values()].filter(s => !have.has(s.pid)).map(s => ({round_id: id, player_id: s.pid, hcp: Number(s.hcp) || 0, signed_up_at: new Date().toISOString()}));
+      const drop = [...have].filter(pid => !want.has(pid));
+      if (add.length){ await run(sb.from("round_players").insert(add)); add.forEach(x => applyRP(x)); }
+      if (drop.length){ await run(sb.from("round_players").delete().eq("round_id", id).in("player_id", drop)); drop.forEach(pid => { applyRP({round_id: id, player_id: pid}, true); delete r.scores[pid]; }); }
+    }
+    if (patch.teams){
+      if (!patch.teams.length){
+        await run(sb.from("round_players").update({team: null, tier: null}).eq("round_id", id));
+        Object.keys(r._rp).forEach(pid => applyRP({round_id: id, player_id: pid, team: null, tier: null}));
+      } else {
+        const rows = patch.teams.flatMap((t, i) => t.members.map(m => ({round_id: id, player_id: m.pid, hcp: Number(m.hcp) || 0, tier: m.tier, team: i + 1})));
+        await run(sb.from("round_players").upsert(rows));
+        rows.forEach(x => applyRP(x));
+      }
+    }
+    if (patch.scores){
+      const up = [];
+      for (const [pid, arr] of Object.entries(patch.scores)){
+        const clear = [];
+        arr.forEach((v, h) => { if (v) up.push({round_id: id, player_id: pid, hole: h + 1, strokes: v}); else clear.push(h + 1); });
+        if (clear.length){ await run(sb.from("scores").delete().eq("round_id", id).eq("player_id", pid).in("hole", clear)); clear.forEach(h => applyScore({round_id: id, player_id: pid, hole: h}, true)); }
+      }
+      for (let i = 0; i < up.length; i += 500) await run(sb.from("scores").upsert(up.slice(i, i + 500)));
+      up.forEach(x => applyScore(x));
+    }
+    if (patch.pins){
+      for (const [h, pid] of Object.entries(patch.pins)){
+        const hole = Number(h) + 1;
+        if (pid) await run(sb.from("pins").upsert({round_id: id, hole, player_id: pid}));
+        else await run(sb.from("pins").delete().eq("round_id", id).eq("hole", hole));
+        applyPin({round_id: id, hole, player_id: pid}, !pid);
+      }
+    }
+    queueChanged();
+  },
+  async saveCourse(c){ needOrganizer(); const row = {id: "default", name: c.name, par: c.par, si: c.si}; await run(sb.from("courses").upsert(row)); applyChange("courses", row); queueChanged(); },
+  async addOrganizer(userId){ needOrganizer(); await run(sb.from("organizers").insert({user_id: userId})); },
+};
 const course = () => S.course || DEFAULT_COURSE;
 const playerName = pid => S.players[keyOf(pid)]?.name || pid;
 const roundsSorted = () => Object.values(S.rounds).sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.createdAt || 0) - (a.createdAt || 0));
@@ -361,7 +513,7 @@ function sizePicker(target, selected, disabled){
   return `<div class="sizes" role="radiogroup" aria-label="Number of players">${SIZES.map(n => `<button type="button" class="size" role="radio" aria-checked="${n === selected}" data-act="size" data-target="${target}" data-n="${n}"${disabled ? " disabled" : ""}>${FOURSOME}<span class="n num">${n}</span><span class="t">${n / 4} team${n === 4 ? "" : "s"}</span></button>`).join("")}</div>`;
 }
 const curRound = () => S.rounds[V.roundId] || null;
-function route(){ const h = location.hash.slice(1); return ["signup","scores","board","dashboard","roster","course"].includes(h) ? h : "signup"; }
+function route(){ const h = location.hash.slice(1); return ["signup","scores","board","dashboard","roster","course","account"].includes(h) ? h : "signup"; }
 
 let lastSig = "";
 function changed(){
@@ -371,8 +523,11 @@ function changed(){
   const sel = $("#roundSel");
   sel.innerHTML = rs.length ? rs.map(r => `<option value="${esc(r.id)}"${r.id === V.roundId ? " selected" : ""}>${esc(r.date)} · ${esc(r.courseName || "Round")}${r.status === "final" ? " ✓" : ""}</option>`).join("") : `<option value="">No rounds yet</option>`;
   const pill = $("#modePill");
-  pill.textContent = S.mode === "cloud" ? (S.error ? "Can't reach saved data" : S.slow ? "Still connecting…" : "Saved & shared") : S.mode === "local" ? "Saved in this browser" : "Connecting…";
-  pill.className = "pill " + (S.mode === "cloud" && !S.error && !S.slow ? "ok" : "warn");
+  const good = S.mode === "cloud" && !S.error;
+  pill.textContent = S.mode === "error" ? "App didn't load" : S.mode === "loading" ? (S.slow ? "Still connecting…" : "Connecting…") : S.error ? "Can't reach saved data" : (S.live ? "Live" : "Saved") + (S.organizer ? " · organizer" : " · view only");
+  pill.className = "pill " + (good ? "ok" : "warn");
+  const acct = $("#acctLink");
+  acct.textContent = S.user ? (S.organizer ? "Organizer" : "Signed in") : "Sign in";
   // scorecard patches in place so typing isn't interrupted
   if (route() === "scores" && $("#scoreCard") && lastSig === scoreSig()){ patchScorecard(); return; }
   render();
@@ -383,12 +538,17 @@ function render(){
   const r = route();
   document.querySelectorAll("#tabs a").forEach(a => a.setAttribute("aria-current", a.getAttribute("href") === "#" + r ? "page" : "false"));
   const app = $("#app");
-  if (S.mode === "loading" || (S.mode === "cloud" && !allReady() && !S.slow && !S.error)){
-    app.innerHTML = `<div class="empty">${CUP}<b>Loading the clubhouse…</b>Connecting to saved players and rounds.</div>`; return;
+  if (S.mode === "error"){
+    app.innerHTML = `<div class="empty">${CUP}<b>The app didn't finish loading</b>Check your internet connection and reload the page.</div>`; return;
   }
-  const views = {signup: vSignup, scores: vScores, board: vBoard, dashboard: vDashboard, roster: vRoster, course: vCourse};
+  if (S.mode === "loading"){
+    app.innerHTML = `<div class="empty">${CUP}<b>Loading the clubhouse…</b>${S.slow ? "This is taking longer than usual. Check your connection." : "Connecting to saved players and rounds."}</div>`; return;
+  }
+  const views = {signup: vSignup, scores: vScores, board: vBoard, dashboard: vDashboard, roster: vRoster, course: vCourse, account: vAccount};
   const active = document.activeElement?.id;
-  app.innerHTML = (S.error ? `<div class="banner warn" style="margin-bottom:14px">Saved data can't be reached right now. Changes may not save until the connection returns.</div>` : "") + views[r]();
+  const notes = (S.error ? `<div class="banner warn" style="margin-bottom:14px">Saved data can't be reached right now. Reload the page when your connection is back.</div>` : "")
+    + (!S.organizer && r !== "account" ? `<div class="banner" style="margin-bottom:14px">You're viewing. <a href="#account">Sign in</a> as an organizer to sign players up, draw teams or enter scores.</div>` : "");
+  app.innerHTML = notes + views[r]();
   lastSig = r === "scores" ? scoreSig() : "";
   if (active){ const el = document.getElementById(active); if (el && el.tagName !== "BUTTON") el.focus(); }
 }
@@ -759,6 +919,31 @@ function vCourse(){
   </div>`;
 }
 
+/* ---------- Account ---------- */
+function vAccount(){
+  if (!S.user) return `<div class="stack">
+    <div><div class="eyebrow">Organizers</div><h1>Sign in</h1><p class="lede">Anyone with the link can follow the leaderboard. Sign in to sign players up, draw teams, enter scores and set payouts.</p></div>
+    <div class="panel authbox"><form id="authForm" class="stack" style="gap:12px">
+      <label class="f" for="auEmail">Email<input id="auEmail" type="email" autocomplete="email" required></label>
+      <label class="f" for="auPass">Password<input id="auPass" type="password" autocomplete="current-password" minlength="8" required></label>
+      <div class="row"><button class="primary" type="submit" data-mode="in">Sign in</button><button type="submit" data-mode="up">Create account</button></div>
+      <p class="small muted" id="authMsg" style="margin:0">New here? Create an account, confirm it from the email Supabase sends, then sign in. The first account to sign in becomes the organizer.</p>
+    </form></div></div>`;
+  return `<div class="stack">
+    <div><div class="eyebrow">Account</div><h1>${S.organizer ? "Organizer" : "Signed in"}</h1><p class="lede">Signed in as ${esc(S.user.email)}.</p></div>
+    <div class="grid2">
+      <div class="panel"><h2>Access</h2>
+        ${S.organizer ? `<p>You can make changes to players, rounds, scores and payouts.</p>` : `<p>This account can view but not change anything yet. Send an organizer your user ID below so they can add you.</p>`}
+        <p class="small muted" style="margin-bottom:4px">Your user ID</p><p class="mono" style="margin-top:0">${esc(S.user.id)}</p>
+        <button data-act="signout">Sign out</button>
+      </div>
+      ${S.organizer ? `<div class="panel"><h2>Add an organizer</h2>
+        <p class="small muted" style="margin-top:0">They create an account and sign in first, then send you the user ID shown on their account page.</p>
+        <form class="row" id="orgForm"><label class="f" for="orgId" style="flex:1">User ID<input id="orgId" required pattern="[0-9a-fA-F-]{36}"></label><button class="primary" type="submit">Add</button></form>
+      </div>` : ""}
+    </div></div>`;
+}
+
 function emptyNeedRound(){ return `<div class="empty">${CUP}<b>No round selected</b>Open a round on the Sign-up &amp; Teams tab first.</div>`; }
 // in-page two-step confirmation (dialogs are not available here)
 function confirmBtn(key, label, cls){
@@ -771,7 +956,7 @@ async function doConfirmed(key){
   const r = curRound();
   if (key === "delround" && r){ await store.deleteRound(r.id); V.roundId = null; toast("Round deleted"); }
   else if (key === "draw" && r){ await store.patchRound(r.id, {teams: drawTeams(r), drawnAt: Date.now(), status: "teams"}); V.team = 0; toast("Teams redrawn"); }
-  else if (key === "cleardemo"){ for (const [k, p] of Object.entries(S.players)) if (p.demo) await store.deletePlayer(k); toast("Sample players removed"); }
+  else if (key === "cleardemo"){ await store.clearDemo(); toast("Sample players removed"); }
   else if (key.startsWith("delplayer:")){ await store.deletePlayer(key.slice(10)); toast("Player removed"); }
 }
 async function signUp(pid){
@@ -793,7 +978,7 @@ function queueScore(pid, h, val){
   clearTimeout(pendingWrites[pid]);
   pendingWrites[pid] = setTimeout(async () => {
     try { await store.patchRound(r.id, {scores: {[pid]: arr}}); document.querySelectorAll(`input[data-pid="${CSS.escape(pid)}"]`).forEach(i => delete i.dataset.dirty); }
-    catch (e) { toast("Score didn't save. Check your connection and re-enter it."); }
+    catch (e) { toast(e?.code === "auth" ? errMsg(e) : "Score didn't save. Check your connection and re-enter it."); }
   }, 500);
 }
 function demoPlayers(){
@@ -824,23 +1009,34 @@ document.addEventListener("click", async e => {
     else if (act === "team"){ V.team = +b.dataset.i; render(); patchScorecard(); }
     else if (act === "finalize" && r){ await store.patchRound(r.id, {status: r.status === "final" ? "teams" : "final"}); toast(r.status === "final" ? "Round reopened" : "Round closed"); }
     else if (act === "closeplayer"){ V.statPlayer = null; render(); }
-    else if (act === "demo"){ for (const p of demoPlayers()) await store.savePlayer(p); toast("60 sample players added"); }
+    else if (act === "demo"){ await store.savePlayers(demoPlayers()); toast("60 sample players added"); }
+    else if (act === "signout"){ await sb.auth.signOut(); toast("Signed out"); }
     else if (act === "fakescores" && r){ const scores = {}; r.teams.forEach(t => t.members.forEach(m => scores[m.pid] = r.par.map(p => fakeScore(m.hcp, p)))); await store.patchRound(r.id, {scores}); toast("Sample scores filled in"); render(); patchScorecard(); }
     else if (act === "bulk"){
       const lines = $("#bulk").value.split(/\n/).map(l => l.trim()).filter(Boolean); let n = 0, bad = 0;
       for (const l of lines){ const [id, name, h] = l.split(/\s*[,\t;]\s*/); if (!id || !name || isNaN(parseFloat(h))){ bad++; continue; } await store.savePlayer({playerId: id.trim(), name: name.trim(), handicap: parseFloat(h)}); n++; }
       toast(`${n} player${n === 1 ? "" : "s"} imported${bad ? `, ${bad} line${bad === 1 ? "" : "s"} skipped (need ID, Name, Handicap)` : ""}`); if (!bad) $("#bulk").value = "";
     }
-  } catch (err){ toast("That didn't save. You may not have edit access, or the connection dropped."); }
+  } catch (err){ toast(errMsg(err)); }
 });
 document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches("tr[data-player]")) e.target.click(); });
 
 document.addEventListener("submit", async e => {
   e.preventDefault(); const f = e.target; const r = curRound();
+  if (f.id === "authForm"){
+    const mode = e.submitter?.dataset.mode || "in", email = $("#auEmail").value.trim(), password = $("#auPass").value, msg = $("#authMsg");
+    msg.textContent = mode === "up" ? "Creating your account…" : "Signing in…";
+    const {data, error} = mode === "up" ? await sb.auth.signUp({email, password, options: location.protocol.startsWith("http") ? {emailRedirectTo: location.origin + location.pathname} : {}}) : await sb.auth.signInWithPassword({email, password});
+    if (error) msg.textContent = error.message.includes("Email not confirmed") ? "Confirm your account from the email Supabase sent, then sign in." : error.message.includes("Invalid login") ? "That email and password don't match. Try again or create an account." : error.message;
+    else if (mode === "up" && !data.session) msg.textContent = "Account created. Open the confirmation email from Supabase, then come back and sign in.";
+    else { toast("Signed in"); location.hash = "#signup"; }
+    return;
+  }
   try {
+    if (f.id === "orgForm"){ await store.addOrganizer($("#orgId").value.trim()); toast("Organizer added"); f.reset(); return; }
     if (f.id === "newRoundForm"){
       const c = course();
-      const nr = {id: uid(), date: $("#nrDate").value, courseName: $("#nrCourse").value.trim() || c.name, par: c.par.slice(), si: c.si.slice(), expected: V.newCount, net: false, status: "signup", signups: [], teams: [], scores: {}, pins: {}, payout: {buyin: 0, first: 0, second: 0, third: 0, skin: 0, pin: 0}, createdAt: Date.now()};
+      const nr = {id: crypto.randomUUID(), date: $("#nrDate").value, courseName: $("#nrCourse").value.trim() || c.name, par: c.par.slice(), si: c.si.slice(), expected: V.newCount, net: false, status: "signup", signups: [], teams: [], scores: {}, pins: {}, payout: {buyin: 0, first: 0, second: 0, third: 0, skin: 0, pin: 0}, createdAt: Date.now()};
       await store.saveRound(nr); V.roundId = nr.id; lsSet("skins-round", nr.id); V.pendingNew = null; toast("Sign-up is open"); changed();
       setTimeout(() => $("#suId")?.focus(), 50);
     } else if (f.id === "signupForm"){
@@ -857,7 +1053,7 @@ document.addEventListener("submit", async e => {
       const c = {name: $("#cName").value.trim() || "Home Course", par: [...Array(18).keys()].map(i => Number($("#par-" + i).value) || 4), si: [...Array(18).keys()].map(i => Number($("#si-" + i).value) || i + 1)};
       await store.saveCourse(c); toast("Course saved");
     }
-  } catch (err){ toast("That didn't save. You may not have edit access, or the connection dropped."); }
+  } catch (err){ toast(errMsg(err)); }
 });
 
 document.addEventListener("input", e => {
@@ -889,7 +1085,7 @@ document.addEventListener("change", async e => {
     else if (t.dataset.pin != null && t.dataset.pin !== undefined && r){ await store.patchRound(r.id, {pins: {[t.dataset.pin]: t.value || null}}); }
     else if (t.dataset.hcp){ const p = S.players[t.dataset.hcp]; if (p) await store.savePlayer({...p, handicap: parseFloat(t.value) || 0}); toast("Handicap updated"); }
     else if (t.id === "yearSel"){ V.statYear = t.value; V.statPlayer = null; render(); }
-  } catch (err){ toast("That didn't save. You may not have edit access, or the connection dropped."); }
+  } catch (err){ toast(errMsg(err)); }
 });
 
 window.addEventListener("hashchange", () => { V.confirm = null; render(); if (route() === "scores") patchScorecard(); });

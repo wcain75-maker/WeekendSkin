@@ -24,5 +24,5 @@ For each player: rounds played, best and worst 18-hole score, average score, bir
 
 ## Files
 
-- `skins-card.html` is the whole app: page, styles and code in one file.
+- `index.html` is the whole app: page, styles and code in one file.
 - Players, rounds and scores are saved in the live app's own storage, not in this repository.
