@@ -1,0 +1,900 @@
+<title>Skins Card</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: clubhouse app — fairway-striped green header with tee-box tabs, cream scorecard paper below, tournament leaderboard board as the centrepiece */
+:root{
+  --bg:#eceef1; --surface:#fffdf8; --surface-2:#f3eee0; --ink:#121c2e; --muted:#5a6375; --line:#dcd7c8;
+  --green:#14284b; --green-2:#1c3662; --green-ink:#fbf8ec; --fairway:#1f4f8f; --gold:#b8902c; --gold-soft:#ecd9a0;
+  --flag:#c4372a; --birdie:#c4372a; --bogey:#1f4f8f; --warn:#9a5b00; --ok:#1a6b3f;
+  --tile:#fbf9f0; --tile-ink:#121c2e; --board-muted:#c4cee2;
+  --tee-a:#c9a227; --tee-a-ink:#1d1504; --tee-b:#1f5fa8; --tee-b-ink:#ffffff; --tee-c:#f6f5ef; --tee-c-ink:#13251a; --tee-d:#c4372a; --tee-d-ink:#ffffff;
+  --serif:"DM Serif Display",Georgia,"Times New Roman",serif;
+  --display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --body:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#090e19; --surface:#111a2b; --surface-2:#18233a; --ink:#ece8db; --muted:#9ca5b8; --line:#28334f;
+  --green:#0f1d3a; --green-2:#172a50; --green-ink:#f3efe0; --fairway:#93b8ee; --gold:#d9b75c; --gold-soft:#5a4a1f;
+  --flag:#ee6f5c; --birdie:#ee6f5c; --bogey:#93b8ee; --warn:#e3a84d; --ok:#7fd19c;
+  --tile:#ece8d8; --tile-ink:#121c2e; --board-muted:#b4c0d8; --tee-c:#e9e7dd; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#090e19; --surface:#111a2b; --surface-2:#18233a; --ink:#ece8db; --muted:#9ca5b8; --line:#28334f;
+  --green:#0f1d3a; --green-2:#172a50; --green-ink:#f3efe0; --fairway:#93b8ee; --gold:#d9b75c; --gold-soft:#5a4a1f;
+  --flag:#ee6f5c; --birdie:#ee6f5c; --bogey:#93b8ee; --warn:#e3a84d; --ok:#7fd19c;
+  --tile:#ece8d8; --tile-ink:#121c2e; --board-muted:#b4c0d8; --tee-c:#e9e7dd; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:14px;line-height:1.45}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--green)}
+.wrap{max-width:1240px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.stripes{background-color:var(--green);background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.045) 0 56px,rgba(0,0,0,.05) 56px 112px)}
+
+/* header */
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;color:var(--green-ink);border-bottom:3px solid var(--gold);box-shadow:0 2px 12px rgba(0,0,0,.18)}
+.bar{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding-block:12px 6px}
+.brand{display:flex;align-items:center;gap:10px}
+.brand .wm{font-family:var(--serif);font-size:30px;line-height:1;letter-spacing:.01em}
+.brand .tag{display:block;font-family:var(--display);font-size:12px;letter-spacing:.28em;text-transform:uppercase;color:var(--gold-soft);margin-top:3px}
+:root[data-theme="dark"] .brand .tag{color:var(--gold)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .brand .tag{color:var(--gold)}}
+.roundpick{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.roundpick label.f{color:var(--gold-soft)}
+.roundpick select{background:rgba(0,0,0,.22);color:var(--green-ink);border-color:rgba(255,255,255,.25);font-weight:600}
+.roundpick select option{color:var(--ink);background:var(--surface)}
+.roundpick .pill{background:rgba(0,0,0,.25);color:var(--green-ink)}
+.roundpick .pill.ok::before{content:"";width:7px;height:7px;border-radius:50%;background:#7fd19c}
+.roundpick .pill.warn::before{content:"";width:7px;height:7px;border-radius:50%;background:#f0b45a}
+nav.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding-top:4px}
+nav.tabs a{font-family:var(--display);font-weight:600;font-size:16px;letter-spacing:.08em;text-transform:uppercase;color:rgba(251,248,236,.72);text-decoration:none;padding:8px 14px 9px;border-radius:8px 8px 0 0;white-space:nowrap;display:flex;align-items:center;gap:7px}
+nav.tabs a::before{content:"";width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.25)}
+nav.tabs a:hover{color:var(--green-ink)}
+nav.tabs a[aria-current="page"]{background:var(--bg);color:var(--ink)}
+nav.tabs a[aria-current="page"]::before{background:var(--flag)}
+nav.tabs a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,tr:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+
+main{padding-block:26px 70px}
+h1,h2,h3{margin:0;text-wrap:balance}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(30px,4.4vw,42px);line-height:1.05;letter-spacing:.005em}
+h2{font-family:var(--display);font-weight:700;font-size:20px;letter-spacing:.1em;text-transform:uppercase}
+h3{font-family:var(--display);font-weight:700;font-size:18px;letter-spacing:.04em}
+.eyebrow{font-family:var(--display);font-weight:600;font-size:13px;letter-spacing:.24em;text-transform:uppercase;color:var(--gold);display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.eyebrow::after{content:"";height:1px;width:48px;background:var(--gold)}
+.lede{color:var(--muted);max-width:65ch;margin:8px 0 0}
+.stack{display:flex;flex-direction:column;gap:20px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+@media (max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;min-width:0;box-shadow:0 1px 0 var(--line),0 6px 18px -14px rgba(15,25,50,.45)}
+.panel > h2,.panel > h3{margin-bottom:12px;display:flex;align-items:center;gap:10px}
+.panel > h2::before{content:"";width:4px;height:18px;background:var(--flag);border-radius:2px}
+label.f,span.f{display:flex;flex-direction:column;gap:5px;font-family:var(--display);font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.1em}
+input,select,textarea{font:inherit;font-family:var(--body);letter-spacing:0;text-transform:none;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-width:0}
+input:focus,select:focus,textarea:focus{border-color:var(--fairway)}
+textarea{width:100%;min-height:110px;font-family:ui-monospace,Menlo,monospace;font-size:13px}
+button{font-family:var(--display);font-size:16px;letter-spacing:.06em;text-transform:uppercase;font-weight:700;cursor:pointer;border-radius:999px;padding:8px 18px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);transition:transform .12s,background .12s}
+button:hover:not(:disabled){transform:translateY(-1px)}
+button.primary{background:var(--green);border-color:var(--green);color:var(--green-ink);box-shadow:inset 0 -2px 0 rgba(0,0,0,.25)}
+button.primary:hover:not(:disabled){background:var(--green-2)}
+button.danger{color:var(--flag);border-color:var(--flag);background:transparent}
+button.link{background:none;border:none;padding:4px 6px;color:var(--muted);font-family:var(--body);font-size:13px;letter-spacing:0;text-transform:none;font-weight:500;border-radius:4px}
+button:disabled{opacity:.45;cursor:not-allowed}
+.muted{color:var(--muted)}
+.small{font-size:12px}
+.num{font-variant-numeric:tabular-nums}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;background:var(--surface-2);color:var(--muted);white-space:nowrap}
+.pill.ok{color:var(--ok)} .pill.warn{color:var(--warn)}
+/* tier badges = tee markers */
+.tier{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;font-family:var(--display);font-weight:700;font-size:14px;flex:none;box-shadow:inset -3px -3px 0 rgba(0,0,0,.14),0 1px 2px rgba(0,0,0,.25)}
+.tier.A{background:var(--tee-a);color:var(--tee-a-ink)} .tier.B{background:var(--tee-b);color:var(--tee-b-ink)}
+.tier.C{background:var(--tee-c);color:var(--tee-c-ink);border:1px solid var(--line)} .tier.D{background:var(--tee-d);color:var(--tee-d-ink)}
+.banner{padding:10px 14px;border-radius:8px;background:var(--surface-2);border:1px solid var(--line);font-size:13px}
+.banner.warn{border-color:var(--warn);color:var(--warn)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{border-collapse:collapse;width:100%}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-family:var(--display);font-size:13px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-weight:600;white-space:nowrap}
+td.r,th.r{text-align:right}
+tr.click{cursor:pointer} tr.click:hover td{background:var(--surface-2)}
+.empty{padding:34px 20px;text-align:center;color:var(--muted);border:1.5px dashed var(--line);border-radius:12px;background:var(--surface)}
+.empty b{color:var(--ink);display:block;font-family:var(--serif);font-weight:400;font-size:24px;margin-bottom:6px}
+.empty .cup{display:block;margin:0 auto 10px}
+
+/* handicap groups */
+.tiers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media (max-width:760px){.tiers{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tiercol{border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0;background:var(--surface)}
+.tiercol h3{display:flex;gap:8px;align-items:center;margin-bottom:6px;font-size:17px}
+.tiercol ul{list-style:none;margin:0;padding:0;font-size:13px}
+.tiercol li{display:flex;justify-content:space-between;gap:6px;padding:4px 0;border-bottom:1px dotted var(--line)}
+.tiercol li span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* teams = bag tags */
+.teams{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.team{border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow:hidden;box-shadow:0 8px 18px -14px rgba(15,25,50,.6)}
+.team header{position:relative;display:flex;justify-content:space-between;align-items:flex-end;gap:8px;padding:12px 14px 10px 40px;color:var(--green-ink)}
+.team header::before{content:"";position:absolute;left:14px;top:50%;width:14px;height:14px;margin-top:-7px;border-radius:50%;background:var(--bg);box-shadow:inset 0 1px 2px rgba(0,0,0,.4);border:2px solid var(--gold)}
+.team header .tn{font-family:var(--serif);font-size:22px;line-height:1}
+.team header .small{color:var(--board-muted)}
+.team ol{list-style:none;margin:0;padding:8px 14px 12px}
+.team li{display:flex;gap:9px;align-items:center;padding:5px 0;font-size:13px;border-bottom:1px dotted var(--line)}
+.team li:last-child{border-bottom:none}
+.team li .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:3px 4px 3px 10px;font-size:13px;background:var(--surface-2)}
+.chip button{padding:0 7px;border:none;background:none;color:var(--muted);font-size:17px;line-height:1;font-family:var(--body)}
+/* scorecard */
+.card{border-collapse:separate;border-spacing:0;min-width:1000px;font-variant-numeric:tabular-nums;background:var(--surface)}
+.card th,.card td{text-align:center;padding:4px 2px;border-bottom:1px solid var(--line);border-right:1px solid var(--line)}
+.card th:first-child,.card td:first-child{text-align:left;position:sticky;left:0;background:var(--surface);z-index:1;min-width:180px;padding-left:12px}
+.card thead th{background:var(--green);color:var(--green-ink);font-family:var(--display);font-size:17px;letter-spacing:.04em;padding:7px 2px;border-right-color:rgba(255,255,255,.12)}
+.card thead th:first-child{background:var(--green);color:var(--gold-soft);letter-spacing:.14em;font-size:14px}
+.card tr.meta td{font-family:var(--display);font-size:15px;color:var(--muted)}
+.card tr.meta.par td{background:var(--surface-2);color:var(--ink);font-weight:700}
+.card tr.meta.par td:first-child{background:var(--surface-2)}
+.card td.tot{font-family:var(--display);font-size:17px;font-weight:700;background:var(--surface-2);min-width:46px}
+.card th.tot{min-width:46px;background:var(--green-2)}
+.cell{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;padding:3px 0}
+.cell input{width:38px;height:36px;text-align:center;padding:0;font-family:var(--display);font-size:20px;font-weight:600;border-radius:4px;background:transparent;border-color:transparent;border-width:1.5px}
+.cell input:hover{border-color:var(--line)}
+.cell input:focus{background:var(--surface-2);border-color:var(--fairway)}
+.cell input.s-birdie{border-color:var(--birdie);border-radius:50%;color:var(--birdie)}
+.cell input.s-eagle{border-color:var(--birdie);border-radius:50%;box-shadow:0 0 0 2px var(--surface),0 0 0 3.5px var(--birdie);color:var(--birdie)}
+.cell input.s-bogey{border-color:var(--bogey);color:var(--bogey);border-radius:2px}
+.cell input.s-double{border-color:var(--bogey);border-radius:2px;box-shadow:0 0 0 2px var(--surface),0 0 0 3.5px var(--bogey);color:var(--bogey)}
+.cell .p{font-size:10px;color:var(--muted);height:12px;line-height:12px;font-weight:600}
+.cell .p.used{color:var(--surface);background:var(--fairway);border-radius:3px;padding:0 4px}
+.card tr.teamrow td{font-family:var(--display);font-size:20px;font-weight:700;color:var(--fairway);border-top:2px solid var(--gold)}
+.card tr.teamrow td:first-child{font-size:14px;text-transform:uppercase;letter-spacing:.12em}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--muted);align-items:center}
+.sw{display:inline-block;width:14px;height:14px;border:1.5px solid;vertical-align:-3px;margin-right:5px}
+.teamtabs{display:flex;gap:6px;flex-wrap:wrap}
+.teamtabs button{padding:6px 14px;font-size:16px;background:var(--surface)}
+.teamtabs button[aria-pressed="true"]{background:var(--green);border-color:var(--green);color:var(--green-ink)}
+.teamtabs button .done{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-left:6px;vertical-align:2px}
+.teamtabs button[aria-pressed="true"] .done{background:var(--gold)}
+.cardhead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 16px;border-bottom:1px solid var(--line)}
+.cardhead .tn{font-family:var(--serif);font-size:26px;line-height:1}
+/* leaderboard board */
+.board{border-radius:12px;padding:6px;border:4px solid var(--gold);color:var(--green-ink);box-shadow:0 14px 30px -18px rgba(0,0,0,.6)}
+.board .boardtitle{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;padding:12px 14px 8px}
+.board .boardtitle b{font-family:var(--serif);font-weight:400;font-size:clamp(28px,4vw,40px);letter-spacing:.14em;text-transform:uppercase;line-height:1}
+.board .boardtitle span{font-family:var(--display);letter-spacing:.18em;text-transform:uppercase;color:var(--board-muted);font-size:13px}
+.board table{border-collapse:separate;border-spacing:0 4px}
+.board th{color:var(--board-muted);border:none;font-size:12px;padding:4px 8px}
+.board td{border:none;padding:4px 8px}
+.board tbody tr td{background:rgba(0,0,0,.16)}
+.board tbody tr td:first-child{border-radius:6px 0 0 6px} .board tbody tr td:last-child{border-radius:0 6px 6px 0}
+.board .tname{font-family:var(--display);font-weight:700;font-size:20px;letter-spacing:.08em;text-transform:uppercase}
+.board .muted{color:var(--board-muted)}
+.tile{display:inline-grid;place-items:center;min-width:42px;height:38px;padding:0 6px;background:var(--tile);color:var(--tile-ink);font-family:var(--display);font-weight:700;font-size:22px;border-radius:3px;box-shadow:inset 0 -3px 0 rgba(0,0,0,.12),0 1px 0 rgba(0,0,0,.3)}
+.tile.lead{color:#c4372a}
+.tile.sm{min-width:34px;height:30px;font-size:17px}
+.tile.pos{background:transparent;color:var(--green-ink);box-shadow:none;font-size:24px}
+.board .members{font-size:12px;color:var(--board-muted);margin-top:2px}
+.board .members .tier{width:16px;height:16px;font-size:10px;vertical-align:-3px;margin-right:2px;box-shadow:none}
+/* skins holes = pin flags */
+.holes{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:8px}
+@media (max-width:560px){.holes{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.hole{position:relative;border:1px solid var(--line);border-radius:10px;padding:8px 6px 7px;text-align:center;font-size:12px;min-width:0;background:var(--surface)}
+.hole .hn{font-family:var(--display);font-weight:700;font-size:13px;letter-spacing:.06em;color:var(--muted)}
+.hole b{display:block;font-family:var(--display);font-size:22px;line-height:1.1}
+.hole.won{border-color:var(--fairway);background:var(--surface-2)}
+.hole.won::before{content:"";position:absolute;top:6px;right:7px;width:0;height:0;border-left:9px solid var(--flag);border-top:5px solid transparent;border-bottom:5px solid transparent}
+.hole.won::after{content:"";position:absolute;top:5px;right:16px;width:1.5px;height:16px;background:var(--ink)}
+.hole.won .w{color:var(--fairway);font-weight:700}
+.hole .w{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* stats */
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.kpi{border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:8px;padding:10px 14px 12px;background:var(--surface)}
+.kpi .k{font-family:var(--display);font-size:13px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);font-weight:600}
+.kpi .v{font-family:var(--display);font-size:34px;font-weight:700;line-height:1.05;color:var(--ink)}
+.bars{display:flex;flex-direction:column;gap:12px}
+.barrow{display:grid;grid-template-columns:60px minmax(0,1fr) 92px;gap:10px;align-items:center;font-size:13px}
+.barrow b{font-family:var(--display);font-size:16px;letter-spacing:.04em}
+.track{height:14px;background:var(--surface-2);border-radius:7px;position:relative;overflow:visible;border:1px solid var(--line)}
+.track i{position:absolute;inset:0 auto 0 0;background:repeating-linear-gradient(90deg,var(--fairway) 0 10px,var(--green-2) 10px 20px);border-radius:7px}
+.track .parline{position:absolute;top:-5px;bottom:-5px;width:2px;background:var(--flag)}
+.sizes{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px}
+button.size{display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 4px 8px;border-radius:10px;background:var(--surface);border:1px solid var(--line);color:var(--ink);text-transform:none;letter-spacing:0;font-family:var(--body)}
+button.size svg{color:var(--fairway)}
+button.size .n{font-family:var(--display);font-size:26px;font-weight:700;line-height:1}
+button.size .t{font-size:11px;color:var(--muted);font-weight:500}
+button.size:hover:not(:disabled){border-color:var(--gold)}
+button.size[aria-checked="true"]{background:var(--green);border-color:var(--gold);color:var(--green-ink);box-shadow:0 0 0 2px var(--gold-soft)}
+button.size[aria-checked="true"] svg{color:var(--gold)}
+button.size[aria-checked="true"] .t{color:var(--board-muted)}
+.confirm{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom,0px));background:var(--green);color:var(--green-ink);border:1px solid var(--gold);padding:10px 18px;border-radius:999px;font-size:13px;font-weight:500;z-index:20;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+@media (prefers-reduced-motion:reduce){.toast,button{transition:none}button:hover:not(:disabled){transform:none}}
+.course-grid{min-width:780px}
+.course-grid thead th{background:var(--green);color:var(--green-ink);text-align:center}
+.course-grid thead th:first-child{text-align:left}
+.course-grid input{width:46px;text-align:center;padding:6px 2px;font-family:var(--display);font-size:17px;font-weight:600}
+details summary{cursor:pointer;font-weight:600}
+</style>
+
+<header class="top stripes">
+  <div class="wrap">
+    <div class="bar">
+      <div class="brand">
+        <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="rgba(0,0,0,.22)" stroke="var(--gold)" stroke-width="1.5"/><ellipse cx="20" cy="30" rx="10" ry="3" fill="rgba(0,0,0,.35)"/><path d="M15 30V8" stroke="var(--green-ink)" stroke-width="1.8"/><path d="M15.8 8.5l12 4.5-12 4.5z" fill="var(--flag)"/><circle cx="24" cy="29" r="2.6" fill="#fff"/></svg>
+        <div><span class="wm">Skins Card</span><span class="tag">Team skins · best 3 count</span></div>
+      </div>
+      <div class="roundpick">
+        <label class="f" for="roundSel" style="flex-direction:row;align-items:center;gap:8px">Round
+          <select id="roundSel"></select>
+        </label>
+        <span id="modePill" class="pill"></span>
+      </div>
+    </div>
+    <nav class="tabs" id="tabs">
+      <a href="#signup">Sign-up &amp; Teams</a>
+      <a href="#scores">Scorecard</a>
+      <a href="#board">Leaderboard &amp; Payouts</a>
+      <a href="#dashboard">Player Dashboard</a>
+      <a href="#roster">Roster</a>
+      <a href="#course">Course</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap" id="app"><div class="empty"><b>Loading the clubhouse…</b>Connecting to saved players and rounds.</div></main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+"use strict";
+/* ---------- helpers ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const keyOf = id => String(id).trim().replace(/[^A-Za-z0-9_\-~:@+]/g, "_") || "_";
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const money = n => (n < 0 ? "-$" : "$") + Math.abs(Math.round(n * 100) / 100).toLocaleString(undefined, {minimumFractionDigits: 0, maximumFractionDigits: 2});
+const fmt1 = n => (n == null || isNaN(n)) ? "–" : (Math.round(n * 100) / 100).toFixed(2);
+const TIERS = ["A", "B", "C", "D"];
+const CUP = `<svg class="cup" width="64" height="52" viewBox="0 0 64 52" aria-hidden="true"><ellipse cx="32" cy="42" rx="28" ry="8" fill="var(--surface-2)" stroke="var(--line)"/><ellipse cx="32" cy="42" rx="8" ry="2.6" fill="var(--ink)" opacity=".7"/><path d="M32 42V6" stroke="var(--ink)" stroke-width="1.8"/><path d="M33 6.5l16 6-16 6z" fill="var(--flag)"/><circle cx="44" cy="40" r="3" fill="var(--surface)" stroke="var(--muted)"/></svg>`;
+const DEFAULT_COURSE = {
+  name: "Home Course",
+  par: [4,4,3,5,4,4,3,4,5, 4,3,4,5,4,4,3,5,4],
+  si:  [7,1,15,11,3,9,17,5,13, 8,16,2,12,4,10,18,14,6]
+};
+let toastT;
+function toast(msg){ const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 2200); }
+function lsGet(k, d){ try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }
+function lsSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+
+/* ---------- scoring ---------- */
+// Points for one player on one hole, from strokes relative to par.
+function pointsFor(diff){ if (diff <= -3) return 5; if (diff === -2) return 4; if (diff === -1) return 3; if (diff === 0) return 2; if (diff === 1) return 1; return 0; }
+function strokesOn(hcp, si){ const h = Math.max(0, Math.round(hcp || 0)); return Math.floor(h / 18) + ((si <= h % 18) ? 1 : 0); }
+function playerHolePts(round, pid, h){
+  const s = round.scores?.[pid]?.[h];
+  if (!s) return null;
+  const m = memberOf(round, pid);
+  const adj = round.net ? strokesOn(m?.hcp, round.si[h]) : 0;
+  return pointsFor(s - adj - round.par[h]);
+}
+function memberOf(round, pid){ for (const t of round.teams || []) for (const m of t.members) if (m.pid === pid) return m; return (round.signups || []).find(s => s.pid === pid); }
+// Team score per hole: best 3 player points.
+function teamHole(round, team, h){
+  const list = team.members.map(m => ({pid: m.pid, p: playerHolePts(round, m.pid, h)})).filter(x => x.p != null).sort((a, b) => b.p - a.p);
+  const used = new Set(list.slice(0, 3).map(x => x.pid));
+  return {total: list.length ? list.slice(0, 3).reduce((a, x) => a + x.p, 0) : null, used, count: list.length};
+}
+function teamTotals(round, team){
+  let out = 0, inn = 0, holesDone = 0; const perHole = [];
+  for (let h = 0; h < 18; h++){ const th = teamHole(round, team, h); perHole.push(th.total); if (th.total != null){ if (h < 9) out += th.total; else inn += th.total; } if (th.count >= Math.min(3, team.members.length)) holesDone++; }
+  return {out, inn, total: out + inn, perHole, holesDone};
+}
+function standings(round){
+  const teams = (round.teams || []).map((t, i) => ({t, i, ...teamTotals(round, t)}));
+  // skins: team with outright best hole total wins that hole
+  const skins = [];
+  for (let h = 0; h < 18; h++){
+    let best = -1, who = [];
+    teams.forEach(x => { const v = x.perHole[h]; if (v == null) return; if (v > best){ best = v; who = [x.i]; } else if (v === best) who.push(x.i); });
+    skins.push(who.length === 1 ? {team: who[0], pts: best} : {team: null, pts: best >= 0 ? best : null, tie: who.length});
+  }
+  teams.forEach(x => x.skins = skins.filter(s => s.team === x.i).length);
+  teams.sort((a, b) => b.total - a.total || b.skins - a.skins);
+  // positions with ties; tied teams share (average) the per-player place payouts
+  const pay = round.payout || {};
+  const places = [Number(pay.first) || 0, Number(pay.second) || 0, Number(pay.third) || 0];
+  let i = 0;
+  while (i < teams.length){
+    let j = i; while (j + 1 < teams.length && teams[j + 1].total === teams[i].total) j++;
+    let sum = 0; for (let k = i; k <= j; k++) sum += places[k] || 0;
+    for (let k = i; k <= j; k++){ teams[k].pos = i + 1; teams[k].tied = j > i; teams[k].placePay = sum / (j - i + 1); }
+    i = j + 1;
+  }
+  return {teams, skins};
+}
+// $ won per player in a round: team place + skins won by their team + pins
+function roundWinnings(round){
+  const res = {}; const add = (pid, v, k) => { res[pid] ??= {total: 0, place: 0, skins: 0, pins: 0, pinCount: 0}; res[pid][k] += v; res[pid].total += v; };
+  if (!round.teams?.length) return res;
+  const {teams} = standings(round);
+  const skinVal = Number(round.payout?.skin) || 0, pinVal = Number(round.payout?.pin) || 0;
+  teams.forEach(x => x.t.members.forEach(m => { add(m.pid, x.placePay, "place"); add(m.pid, x.skins * skinVal, "skins"); }));
+  for (const [h, pid] of Object.entries(round.pins || {})) if (pid){ add(pid, pinVal, "pins"); res[pid].pinCount++; }
+  return res;
+}
+
+/* ---------- store: claude db when available, this browser otherwise ---------- */
+const S = { players: {}, rounds: {}, course: null, mode: "loading", ready: {players: false, rounds: false, course: false} };
+let db = null;
+const LKEY = "skins-card-local-v1";
+function localLoad(){ const d = lsGet(LKEY, {}); S.players = d.players || {}; S.rounds = d.rounds || {}; S.course = d.course || null; }
+function localSave(){ lsSet(LKEY, {players: S.players, rounds: S.rounds, course: S.course}); }
+function deepMerge(a, b){ for (const [k, v] of Object.entries(b)){ if (v && typeof v === "object" && !Array.isArray(v) && a[k] && typeof a[k] === "object" && !Array.isArray(a[k])) deepMerge(a[k], v); else a[k] = v; } return a; }
+const store = {
+  async savePlayer(p){ const k = keyOf(p.playerId); if (db) await db.doc("players/" + k).set(p); else { S.players[k] = p; localSave(); changed(); } },
+  async deletePlayer(k){ if (db) await db.doc("players/" + k).delete(); else { delete S.players[k]; localSave(); changed(); } },
+  async saveRound(r){ if (db) await db.doc("rounds/" + r.id).set(r); else { S.rounds[r.id] = structuredClone(r); localSave(); changed(); } },
+  async patchRound(id, patch){ if (db) await db.doc("rounds/" + id).update(patch); else { deepMerge(S.rounds[id], structuredClone(patch)); localSave(); changed(); } },
+  async deleteRound(id){ if (db) await db.doc("rounds/" + id).delete(); else { delete S.rounds[id]; localSave(); changed(); } },
+  async saveCourse(c){ if (db) await db.doc("config/course").set(c); else { S.course = c; localSave(); changed(); } },
+};
+async function boot(){
+  let api = null;
+  if (window.claude?.use){ try { api = await window.claude.use("db"); } catch { api = null; } }
+  if (!api){ S.mode = "local"; localLoad(); S.ready = {players: true, rounds: true, course: true}; changed(); return; }
+  db = api; S.mode = "cloud";
+  const slow = setTimeout(() => { if (!allReady()){ S.slow = true; changed(); } }, 10000);
+  const done = () => { if (allReady()){ clearTimeout(slow); S.slow = false; } changed(); };
+  const fail = e => { S.error = e?.code || "unavailable"; clearTimeout(slow); changed(); };
+  db.collection("players").onSnapshot(s => { const m = {}; s.docs.forEach(d => m[d.id] = d.data()); S.players = m; if (!s.metadata.fromCache) S.ready.players = true; done(); }, fail);
+  db.collection("rounds").onSnapshot(s => { const m = {}; s.docs.forEach(d => m[d.id] = structuredClone(d.data())); S.rounds = m; if (!s.metadata.fromCache) S.ready.rounds = true; done(); }, fail);
+  db.doc("config/course").onSnapshot(d => { S.course = d.exists ? d.data() : null; if (!d.metadata.fromCache) S.ready.course = true; done(); }, fail);
+}
+const allReady = () => S.ready.players && S.ready.rounds && S.ready.course;
+const course = () => S.course || DEFAULT_COURSE;
+const playerName = pid => S.players[keyOf(pid)]?.name || pid;
+const roundsSorted = () => Object.values(S.rounds).sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.createdAt || 0) - (a.createdAt || 0));
+
+/* ---------- view state ---------- */
+const V = { roundId: lsGet("skins-round", null), team: 0, statYear: String(new Date().getFullYear()), statSort: "winnings", statDir: -1, statPlayer: null, pendingNew: null, confirm: null, newCount: 16 };
+const SIZES = [4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60];
+const FOURSOME = `<svg width="30" height="20" viewBox="0 0 30 20" aria-hidden="true" fill="currentColor"><circle cx="5" cy="5" r="3"/><path d="M0 17c0-4 2.2-6.5 5-6.5s5 2.5 5 6.5z"/><circle cx="12" cy="4" r="3"/><path d="M7 16c0-4 2.2-6.5 5-6.5s5 2.5 5 6.5z"/><circle cx="18" cy="4" r="3"/><path d="M13 16c0-4 2.2-6.5 5-6.5s5 2.5 5 6.5z"/><circle cx="25" cy="5" r="3"/><path d="M20 17c0-4 2.2-6.5 5-6.5s5 2.5 5 6.5z"/></svg>`;
+// Field-size picker: one button per multiple of 4
+function sizePicker(target, selected, disabled){
+  return `<div class="sizes" role="radiogroup" aria-label="Number of players">${SIZES.map(n => `<button type="button" class="size" role="radio" aria-checked="${n === selected}" data-act="size" data-target="${target}" data-n="${n}"${disabled ? " disabled" : ""}>${FOURSOME}<span class="n num">${n}</span><span class="t">${n / 4} team${n === 4 ? "" : "s"}</span></button>`).join("")}</div>`;
+}
+const curRound = () => S.rounds[V.roundId] || null;
+function route(){ const h = location.hash.slice(1); return ["signup","scores","board","dashboard","roster","course"].includes(h) ? h : "signup"; }
+
+let lastSig = "";
+function changed(){
+  // keep the round picker valid
+  const rs = roundsSorted();
+  if (!S.rounds[V.roundId]) V.roundId = rs[0]?.id || null;
+  const sel = $("#roundSel");
+  sel.innerHTML = rs.length ? rs.map(r => `<option value="${esc(r.id)}"${r.id === V.roundId ? " selected" : ""}>${esc(r.date)} · ${esc(r.courseName || "Round")}${r.status === "final" ? " ✓" : ""}</option>`).join("") : `<option value="">No rounds yet</option>`;
+  const pill = $("#modePill");
+  pill.textContent = S.mode === "cloud" ? (S.error ? "Can't reach saved data" : S.slow ? "Still connecting…" : "Saved & shared") : S.mode === "local" ? "Saved in this browser" : "Connecting…";
+  pill.className = "pill " + (S.mode === "cloud" && !S.error && !S.slow ? "ok" : "warn");
+  // scorecard patches in place so typing isn't interrupted
+  if (route() === "scores" && $("#scoreCard") && lastSig === scoreSig()){ patchScorecard(); return; }
+  render();
+}
+function scoreSig(){ const r = curRound(); return r ? r.id + "|" + V.team + "|" + JSON.stringify(r.teams?.[V.team]?.members?.map(m => m.pid)) + "|" + r.net : ""; }
+
+function render(){
+  const r = route();
+  document.querySelectorAll("#tabs a").forEach(a => a.setAttribute("aria-current", a.getAttribute("href") === "#" + r ? "page" : "false"));
+  const app = $("#app");
+  if (S.mode === "loading" || (S.mode === "cloud" && !allReady() && !S.slow && !S.error)){
+    app.innerHTML = `<div class="empty">${CUP}<b>Loading the clubhouse…</b>Connecting to saved players and rounds.</div>`; return;
+  }
+  const views = {signup: vSignup, scores: vScores, board: vBoard, dashboard: vDashboard, roster: vRoster, course: vCourse};
+  const active = document.activeElement?.id;
+  app.innerHTML = (S.error ? `<div class="banner warn" style="margin-bottom:14px">Saved data can't be reached right now. Changes may not save until the connection returns.</div>` : "") + views[r]();
+  lastSig = r === "scores" ? scoreSig() : "";
+  if (active){ const el = document.getElementById(active); if (el && el.tagName !== "BUTTON") el.focus(); }
+}
+
+/* ---------- Sign-up & teams ---------- */
+function vSignup(){
+  const r = curRound();
+  const newRound = `
+    <div class="panel"><h2>Start a round</h2>
+      <form class="row" id="newRoundForm">
+        <label class="f" for="nrDate">Date<input type="date" id="nrDate" value="${new Date().toISOString().slice(0,10)}" required></label>
+        <label class="f" for="nrCourse">Course<input id="nrCourse" value="${esc(course().name)}" size="18"></label>
+        <div class="f" style="flex-basis:100%"><span class="f">Number of players</span>${sizePicker("new", V.newCount, false)}</div>
+        <button class="primary" type="submit">Open sign-up</button>
+      </form>
+      <p class="small muted" style="margin:8px 0 0">Uses the par and stroke index from the Course tab. Teams are built in groups of 4: one A, B, C and D player each.</p>
+    </div>`;
+  if (!r) return `<div class="stack"><div><h1>Sign-up &amp; Teams</h1><p class="lede">Open a round, enter each player's ID as they sign up, then draw balanced teams of four.</p></div>${newRound}
+    <div class="empty">${CUP}<b>No rounds yet</b>Open sign-up above. ${Object.keys(S.players).length ? "" : "Add your players on the Roster tab first, or enter new IDs as they sign up."}</div></div>`;
+
+  const signups = r.signups || [];
+  const target = Number(r.expected) || signups.length;
+  const nTeams = Math.ceil(Math.max(signups.length, 1) / 4);
+  const tiers = tierSplit(signups);
+  const locked = hasScores(r);
+  const unknown = V.pendingNew;
+  const roster = Object.values(S.players).filter(p => !signups.some(s => s.pid === p.playerId)).sort((a, b) => a.name.localeCompare(b.name));
+
+  return `<div class="stack">
+    <div class="row" style="justify-content:space-between;align-items:flex-start">
+      <div><div class="eyebrow">${esc(r.date)} · Par ${r.par.reduce((a, b) => a + b, 0)}</div><h1>${esc(r.courseName)}</h1>
+      <p class="lede">${r.status === "final" ? "This round is closed." : "Enter player IDs as people sign up. When everyone is in, draw the teams."}</p></div>
+      <div class="row">${confirmBtn("delround", "Delete round", "danger")}</div>
+    </div>
+
+    <div class="grid2">
+      <div class="panel"><h2>Sign-up</h2>
+        <div class="row" style="margin-bottom:10px">
+          <span class="pill ${signups.length >= target ? "ok" : "warn"} num">${signups.length} of ${target} signed up</span>
+          <span class="pill num">${nTeams} team${nTeams === 1 ? "" : "s"}</span>
+          ${signups.length % 4 ? `<span class="pill warn">${4 - signups.length % 4} short of even foursomes; ${4 - signups.length % 4 === 1 ? "one team plays" : "some teams play"} with 3</span>` : ""}
+        </div>
+        <div style="margin-bottom:14px"><span class="f" style="margin-bottom:6px">Number of players</span>${sizePicker("exp", Number(r.expected) || 0, locked)}</div>
+        ${locked ? `<p class="banner">Scores are in, so sign-up is locked for this round.</p>` : `
+        <form class="row" id="signupForm">
+          <label class="f" for="suId" style="flex:1">Player ID<input id="suId" list="rosterIds" placeholder="e.g. 1042" autocomplete="off" required></label>
+          <button class="primary" type="submit">Add</button>
+        </form>
+        <datalist id="rosterIds">${roster.map(p => `<option value="${esc(p.playerId)}">${esc(p.name)} · ${p.handicap}</option>`).join("")}</datalist>
+        ${unknown ? `<form class="row panel" id="newPlayerForm" style="margin-top:10px;background:var(--surface-2)">
+            <div style="flex-basis:100%" class="small"><b>${esc(unknown)}</b> isn't on the roster yet. Add them:</div>
+            <label class="f" for="npName" style="flex:1">Name<input id="npName" required></label>
+            <label class="f" for="npHcp">Handicap<input id="npHcp" type="number" step="0.1" required style="width:90px"></label>
+            <button class="primary" type="submit">Add &amp; sign up</button><button type="button" class="link" data-act="cancelnew">Cancel</button>
+          </form>` : ""}`}
+        <div class="chips" style="margin-top:12px">${signups.map(s => `<span class="chip"><span class="num">${esc(s.pid)}</span> ${esc(playerName(s.pid))} <span class="muted num">${s.hcp}</span>${locked ? "" : `<button aria-label="Remove ${esc(playerName(s.pid))}" data-act="unsign" data-pid="${esc(s.pid)}">×</button>`}</span>`).join("") || `<span class="muted small">Nobody signed up yet.</span>`}</div>
+      </div>
+
+      <div class="panel"><h2>Handicap groups</h2>
+        <p class="small muted" style="margin:0 0 10px">Sorted by handicap, lowest first, and split into ${nTeams} per group.</p>
+        <div class="tiers">${TIERS.map(t => `<div class="tiercol"><h3><span class="tier ${t}">${t}</span> ${t} players <span class="muted small num">${tiers[t].length}</span></h3>
+          <ul>${tiers[t].map(s => `<li><span>${esc(playerName(s.pid))}</span><span class="num muted">${s.hcp}</span></li>`).join("") || `<li class="muted">–</li>`}</ul>
+          ${tiers[t].length ? `<div class="small muted num" style="margin-top:4px">${tiers[t][0].hcp} – ${tiers[t][tiers[t].length-1].hcp}</div>` : ""}</div>`).join("")}</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px">
+        <h2>Teams</h2>
+        <div class="row">
+          ${r.teams?.length ? `<span class="pill">Drawn ${new Date(r.drawnAt).toLocaleString([], {month:"short", day:"numeric", hour:"numeric", minute:"2-digit"})}</span>` : ""}
+          ${locked ? `<span class="pill">Locked once scoring starts</span>` : r.teams?.length ? confirmBtn("draw", "Redraw teams", "") : `<button class="primary" data-act="draw" ${signups.length < 4 ? "disabled" : ""}>Draw teams</button>`}
+        </div>
+      </div>
+      ${r.teams?.length ? `<div class="teams">${r.teams.map((t, i) => `<div class="team"><header class="stripes"><span class="tn">${esc(t.name)}</span><span class="small num">${t.members.reduce((a, m) => a + (+m.hcp || 0), 0).toFixed(1)} total hcp</span></header>
+        <ol>${t.members.map(m => `<li><span class="tier ${m.tier}">${m.tier}</span><span class="nm">${esc(playerName(m.pid))}</span><span class="num muted">${m.hcp}</span></li>`).join("")}</ol></div>`).join("")}</div>`
+        : `<div class="empty">${CUP}<b>Teams not drawn</b>Each team gets one random player from each handicap group.</div>`}
+    </div>
+    ${newRound}
+  </div>`;
+}
+function tierSplit(signups){
+  const sorted = [...signups].sort((a, b) => (+a.hcp) - (+b.hcp));
+  const n = Math.ceil(sorted.length / 4);
+  return {A: sorted.slice(0, n), B: sorted.slice(n, 2 * n), C: sorted.slice(2 * n, 3 * n), D: sorted.slice(3 * n)};
+}
+function shuffle(a){ a = [...a]; for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function drawTeams(r){
+  const tiers = tierSplit(r.signups || []);
+  const n = tiers.A.length;
+  const teams = Array.from({length: n}, (_, i) => ({name: "Team " + (i + 1), members: []}));
+  for (const t of TIERS){
+    // shuffle within the group; when a group is short, the open slots land on random teams
+    const people = shuffle(tiers[t]);
+    const slots = shuffle([...Array(n).keys()]).slice(0, people.length);
+    people.forEach((p, k) => teams[slots[k]].members.push({pid: p.pid, hcp: p.hcp, tier: t}));
+  }
+  return teams;
+}
+const hasScores = r => Object.values(r.scores || {}).some(a => a?.some(Boolean));
+
+/* ---------- Scorecard ---------- */
+function vScores(){
+  const r = curRound();
+  if (!r) return emptyNeedRound();
+  if (!r.teams?.length) return `<div class="stack"><h1>Scorecard</h1><div class="empty">${CUP}<b>Teams aren't drawn yet</b>Draw teams on the Sign-up &amp; Teams tab, then enter scores here.</div></div>`;
+  if (V.team >= r.teams.length) V.team = 0;
+  const t = r.teams[V.team];
+  const allDemo = r.signups.every(s => S.players[keyOf(s.pid)]?.demo);
+  const head = (a, b) => { let h = ""; for (let i = a; i < b; i++) h += `<th>${i + 1}</th>`; return h; };
+  const meta = (fn, a, b) => { let h = ""; for (let i = a; i < b; i++) h += `<td>${fn(i)}</td>`; return h; };
+  const parSum = (a, b) => r.par.slice(a, b).reduce((x, y) => x + y, 0);
+  const rowFor = m => {
+    let cells = "";
+    const cellsFor = (a, b) => { let h = ""; for (let i = a; i < b; i++) h += `<td><div class="cell"><input id="sc-${esc(m.pid)}-${i}" data-pid="${esc(m.pid)}" data-h="${i}" inputmode="numeric" maxlength="2" aria-label="${esc(playerName(m.pid))} hole ${i + 1}"><span class="p" id="pt-${esc(m.pid)}-${i}"></span></div></td>`; return h; };
+    cells += cellsFor(0, 9) + `<td class="tot" id="out-${esc(m.pid)}"></td>` + cellsFor(9, 18) + `<td class="tot" id="in-${esc(m.pid)}"></td><td class="tot" id="gr-${esc(m.pid)}"></td><td class="tot" id="pp-${esc(m.pid)}"></td>`;
+    return `<tr><td><div style="display:flex;gap:8px;align-items:center"><span class="tier ${m.tier}">${m.tier}</span><span><b>${esc(playerName(m.pid))}</b><br><span class="small muted num">ID ${esc(m.pid)} · hcp ${m.hcp}${r.net ? " · " + Math.round(m.hcp) + " strokes" : ""}</span></span></div></td>${cells}</tr>`;
+  };
+  return `<div class="stack">
+    <div class="row" style="justify-content:space-between;align-items:flex-start">
+      <div><h1>Scorecard</h1><p class="lede">Enter gross strokes. Each hole scores 1 point for bogey, 2 par, 3 birdie, 4 eagle, 5 albatross; the team counts its best 3.${r.net ? " Net scoring is on: handicap strokes come off by stroke index." : ""}</p></div>
+      <div class="row">
+        <label class="f" for="netTog" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="netTog" ${r.net ? "checked" : ""}> Net points</label>
+        ${allDemo ? `<button data-act="fakescores">Fill sample scores</button>` : ""}
+      </div>
+    </div>
+    <div class="teamtabs" role="group" aria-label="Team">${r.teams.map((x, i) => `<button aria-pressed="${i === V.team}" data-act="team" data-i="${i}">${esc(x.name.replace("Team ", "T"))}${teamTotals(r, x).holesDone === 18 ? `<span class="done" title="All 18 holes entered"></span>` : ""}</button>`).join("")}</div>
+    <div class="panel" style="padding:0">
+      <div class="cardhead"><span class="tn">${esc(t.name)}</span><span class="pill num" id="teamTotalPill"></span></div>
+      <div class="scroll">
+        <table class="card" id="scoreCard">
+          <thead><tr><th>Hole</th>${head(0, 9)}<th class="tot">Out</th>${head(9, 18)}<th class="tot">In</th><th class="tot">Tot</th><th class="tot">Pts</th></tr></thead>
+          <tbody>
+            <tr class="meta par"><td>Par</td>${meta(i => r.par[i], 0, 9)}<td class="tot">${parSum(0, 9)}</td>${meta(i => r.par[i], 9, 18)}<td class="tot">${parSum(9, 18)}</td><td class="tot">${parSum(0, 18)}</td><td class="tot"></td></tr>
+            <tr class="meta"><td>Stroke index</td>${meta(i => r.si[i], 0, 9)}<td class="tot"></td>${meta(i => r.si[i], 9, 18)}<td class="tot"></td><td class="tot"></td><td class="tot"></td></tr>
+            ${t.members.map(rowFor).join("")}
+            <tr class="teamrow"><td>Team · best 3</td>${meta(i => `<span id="th-${i}"></span>`, 0, 9)}<td class="tot" id="th-out"></td>${meta(i => `<span id="th-${i}"></span>`, 9, 18)}<td class="tot" id="th-in"></td><td class="tot"></td><td class="tot" id="th-tot"></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="legend" style="padding:10px 14px">
+        <span><span class="sw" style="border-color:var(--birdie);border-radius:50%"></span>Birdie</span>
+        <span><span class="sw" style="border-color:var(--birdie);border-radius:50%;box-shadow:0 0 0 2px var(--surface),0 0 0 3px var(--birdie)"></span>Eagle or better</span>
+        <span><span class="sw" style="border-color:var(--bogey)"></span>Bogey</span>
+        <span><span class="sw" style="border-color:var(--bogey);box-shadow:0 0 0 2px var(--surface),0 0 0 3px var(--bogey)"></span>Double+</span>
+        <span>Small number = points; <b style="color:var(--green)">green</b> = counted in the team's best 3.</span>
+      </div>
+    </div>
+  </div>`;
+}
+function patchScorecard(){
+  const r = curRound(); if (!r?.teams?.length) return;
+  const t = r.teams[V.team]; if (!t) return;
+  const holeTeam = [];
+  for (let h = 0; h < 18; h++) holeTeam.push(teamHole(r, t, h));
+  for (const m of t.members){
+    let out = 0, inn = 0, pts = 0, n = 0;
+    for (let h = 0; h < 18; h++){
+      const s = r.scores?.[m.pid]?.[h] || null;
+      const inp = document.getElementById(`sc-${m.pid}-${h}`);
+      if (!inp) continue;
+      if (document.activeElement !== inp && !inp.dataset.dirty) inp.value = s || "";
+      const diff = s ? s - r.par[h] : null;
+      inp.className = diff == null ? "" : diff <= -2 ? "s-eagle" : diff === -1 ? "s-birdie" : diff === 1 ? "s-bogey" : diff >= 2 ? "s-double" : "";
+      const p = playerHolePts(r, m.pid, h);
+      const pe = document.getElementById(`pt-${m.pid}-${h}`);
+      pe.textContent = p == null ? "" : p; pe.className = "p" + (holeTeam[h].used.has(m.pid) ? " used" : "");
+      if (s){ if (h < 9) out += s; else inn += s; n++; }
+      if (p != null) pts += p;
+    }
+    document.getElementById(`out-${m.pid}`).textContent = out || "";
+    document.getElementById(`in-${m.pid}`).textContent = inn || "";
+    document.getElementById(`gr-${m.pid}`).textContent = n ? out + inn : "";
+    document.getElementById(`pp-${m.pid}`).textContent = n ? pts : "";
+  }
+  const tt = teamTotals(r, t);
+  for (let h = 0; h < 18; h++) document.getElementById("th-" + h).textContent = holeTeam[h].total ?? "";
+  $("#th-out").textContent = tt.out || ""; $("#th-in").textContent = tt.inn || ""; $("#th-tot").textContent = tt.total || "";
+  const st = standings(r).teams; const me = st.find(x => x.i === V.team);
+  $("#teamTotalPill").textContent = `${tt.total} pts · ${tt.holesDone}/18 holes · ${ordinal(me.pos)}${me.tied ? " (tied)" : ""} of ${st.length}`;
+}
+const ordinal = n => n + (["th","st","nd","rd"][(n % 100 - 20) % 10] || ["th","st","nd","rd"][n % 100] || "th");
+
+/* ---------- Leaderboard & payouts ---------- */
+function vBoard(){
+  const r = curRound();
+  if (!r) return emptyNeedRound();
+  if (!r.teams?.length) return `<div class="stack"><h1>Leaderboard</h1><div class="empty">${CUP}<b>Teams aren't drawn yet</b>The leaderboard fills in as scores are entered.</div></div>`;
+  const {teams, skins} = standings(r);
+  const win = roundWinnings(r);
+  const pay = r.payout || {};
+  const par3 = r.par.map((p, i) => p === 3 ? i : -1).filter(i => i >= 0);
+  const players = r.signups.slice().sort((a, b) => playerName(a.pid).localeCompare(playerName(b.pid)));
+  const pot = (Number(pay.buyin) || 0) * r.signups.length;
+  const paidOut = Object.values(win).reduce((a, w) => a + w.total, 0);
+  const final = r.status === "final";
+  const tw = (x) => { const w = win[x.t.members[0]?.pid]; return x.placePay + x.skins * (Number(pay.skin) || 0); };
+  return `<div class="stack">
+    <div class="row" style="justify-content:space-between;align-items:flex-start">
+      <div><h1>Leaderboard</h1><p class="lede">Teams ranked by total points. A hole's skin goes to the team with the outright best score on it; ties win nothing.</p></div>
+      <button class="${final ? "" : "primary"}" data-act="finalize">${final ? "Reopen round" : "Close round"}</button>
+    </div>
+    <div class="board stripes">
+      <div class="boardtitle"><b>Leaders</b><span>${esc(r.courseName)} · ${esc(r.date)}</span></div>
+      <div class="scroll"><table>
+      <thead><tr><th>Pos</th><th>Team</th><th class="r">Out</th><th class="r">In</th><th class="r">Points</th><th class="r">Skins</th><th class="r">Thru</th><th class="r">$ / player</th></tr></thead>
+      <tbody>${teams.map(x => `<tr><td><span class="tile pos num">${x.tied ? "T" : ""}${x.pos}</span></td>
+        <td><div class="tname">${esc(x.t.name)}</div><div class="members">${x.t.members.map(m => `<span class="tier ${m.tier}">${m.tier}</span>${esc(playerName(m.pid))}`).join(" &nbsp; ")}</div></td>
+        <td class="r"><span class="tile sm num">${x.out}</span></td><td class="r"><span class="tile sm num">${x.inn}</span></td><td class="r"><span class="tile num${x.pos === 1 && x.total ? " lead" : ""}">${x.total}</span></td><td class="r"><span class="tile sm num">${x.skins}</span></td><td class="r num muted">${x.holesDone === 18 ? "F" : x.holesDone}</td><td class="r num"><b>${tw(x) ? money(tw(x)) : "–"}</b></td></tr>`).join("")}</tbody>
+    </table></div></div>
+
+    <div class="panel"><h2>Skins by hole</h2>
+      <div class="holes">${skins.map((s, h) => `<div class="hole ${s.team != null ? "won" : ""}"><span class="hn">${h + 1} · PAR ${r.par[h]}</span><b class="num">${s.pts ?? "–"}</b><div class="w">${s.team != null ? esc(r.teams[s.team].name) : s.tie ? `Tie ×${s.tie}` : "–"}</div></div>`).join("")}</div>
+    </div>
+
+    <div class="grid2">
+      <div class="panel"><h2>Payout settings</h2>
+        <p class="small muted" style="margin:0 0 10px">Amounts are per player. Tied teams split the places they cover.</p>
+        <div class="row">
+          ${[["buyin","Buy-in"],["first","1st place"],["second","2nd place"],["third","3rd place"],["skin","Per skin"],["pin","Per pin"]].map(([k, l]) => `<label class="f" for="pay-${k}">${l}<input type="number" min="0" step="1" id="pay-${k}" data-pay="${k}" value="${pay[k] ?? ""}" placeholder="0" style="width:96px"></label>`).join("")}
+        </div>
+        <p class="small num" style="margin:12px 0 0">Pot <b>${money(pot)}</b> · paid out <b>${money(paidOut)}</b> · ${pot - paidOut >= 0 ? "left" : "over"} <b>${money(Math.abs(pot - paidOut))}</b></p>
+      </div>
+      <div class="panel"><h2>Closest to the pin</h2>
+        ${par3.length ? `<div class="stack" style="gap:8px">${par3.map(h => `<label class="f" for="pin-${h}" style="flex-direction:row;align-items:center;gap:10px"><span style="width:70px">Hole ${h + 1}</span>
+          <select id="pin-${h}" data-pin="${h}" style="flex:1"><option value="">No winner yet</option>${players.map(s => `<option value="${esc(s.pid)}"${r.pins?.[h] === s.pid ? " selected" : ""}>${esc(playerName(s.pid))} (${esc(s.pid)})</option>`).join("")}</select></label>`).join("")}</div>`
+          : `<p class="muted">This course has no par 3s.</p>`}
+      </div>
+    </div>
+
+    <div class="panel" style="padding:0"><div class="row" style="padding:12px 14px"><h2>Player winnings this round</h2></div><div class="scroll"><table>
+      <thead><tr><th>Player</th><th>Team</th><th class="r">Place</th><th class="r">Skins</th><th class="r">Pins</th><th class="r">Total</th></tr></thead>
+      <tbody>${Object.entries(win).filter(([, w]) => w.total).sort((a, b) => b[1].total - a[1].total).map(([pid, w]) => `<tr><td>${esc(playerName(pid))} <span class="muted small num">${esc(pid)}</span></td><td>${esc(teamOf(r, pid)?.name || "")}</td><td class="r num">${w.place ? money(w.place) : "–"}</td><td class="r num">${w.skins ? money(w.skins) : "–"}</td><td class="r num">${w.pins ? money(w.pins) : "–"}</td><td class="r num"><b>${money(w.total)}</b></td></tr>`).join("") || `<tr><td colspan="6" class="muted">Set payout amounts above to see who's in the money.</td></tr>`}</tbody>
+    </table></div></div>
+  </div>`;
+}
+const teamOf = (r, pid) => (r.teams || []).find(t => t.members.some(m => m.pid === pid));
+
+/* ---------- Player dashboard ---------- */
+function computeStats(year){
+  const st = {};
+  const blank = pid => ({pid, rounds: 0, full: 0, best: null, worst: null, sum: 0, birdies: 0, eagles: 0, pars: 0, pins: 0, winnings: 0, pts: 0, holes: {3: [0, 0], 4: [0, 0], 5: [0, 0]}, history: []});
+  for (const r of Object.values(S.rounds)){
+    if (year !== "all" && !String(r.date).startsWith(year)) continue;
+    const win = roundWinnings(r);
+    const st2 = r.teams?.length ? standings(r).teams : [];
+    for (const s of r.signups || []){
+      const sc = r.scores?.[s.pid] || [];
+      const played = sc.filter(Boolean).length;
+      const w = win[s.pid];
+      if (!played && !w?.total) continue;
+      const x = st[s.pid] ??= blank(s.pid);
+      x.rounds++;
+      let gross = 0, b = 0, e = 0, pts = 0;
+      sc.forEach((v, h) => { if (!v) return; const d = v - r.par[h]; gross += v; if (d === -1) b++; if (d <= -2) e++; if (d === 0) x.pars++; const p = r.par[h]; if (x.holes[p]){ x.holes[p][0] += v; x.holes[p][1]++; } pts += playerHolePts(r, s.pid, h) || 0; });
+      x.birdies += b; x.eagles += e; x.pts += pts;
+      if (played === 18){ x.full++; x.sum += gross; x.best = x.best == null ? gross : Math.min(x.best, gross); x.worst = x.worst == null ? gross : Math.max(x.worst, gross); }
+      x.pins += w?.pinCount || 0; x.winnings += w?.total || 0;
+      const tm = st2.find(t => t.t.members.some(m => m.pid === s.pid));
+      x.history.push({date: r.date, course: r.courseName, gross: played === 18 ? gross : null, played, birdies: b, eagles: e, pts, won: w?.total || 0, pins: w?.pinCount || 0, team: tm ? `${tm.t.name} · ${tm.tied ? "T" : ""}${ordinal(tm.pos)}` : "", status: r.status});
+    }
+  }
+  return Object.values(st).map(x => ({...x, avg: x.full ? x.sum / x.full : null, bpr: x.rounds ? x.birdies / x.rounds : 0, a3: x.holes[3][1] ? x.holes[3][0] / x.holes[3][1] : null, a4: x.holes[4][1] ? x.holes[4][0] / x.holes[4][1] : null, a5: x.holes[5][1] ? x.holes[5][0] / x.holes[5][1] : null, name: playerName(x.pid)}));
+}
+function vDashboard(){
+  const years = [...new Set(Object.values(S.rounds).map(r => String(r.date).slice(0, 4)))].sort().reverse();
+  if (!years.includes(V.statYear) && V.statYear !== "all") years.unshift(V.statYear);
+  const stats = computeStats(V.statYear);
+  const cols = [["name","Player"],["rounds","Rounds"],["best","Best"],["worst","Worst"],["avg","Avg"],["birdies","Birdies"],["bpr","Birdies / rd"],["eagles","Eagles+"],["pins","Pins"],["winnings","Winnings"],["a3","Par 3 avg"],["a4","Par 4 avg"],["a5","Par 5 avg"]];
+  const k = V.statSort, d = V.statDir;
+  stats.sort((a, b) => { const x = a[k], y = b[k]; if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1; return (typeof x === "string" ? x.localeCompare(y) : x - y) * d; });
+  const yearLabel = V.statYear === "all" ? "All time" : V.statYear + " YTD";
+  const tot = stats.reduce((a, x) => ({r: a.r + x.rounds, b: a.b + x.birdies, w: a.w + x.winnings, p: a.p + x.pins}), {r: 0, b: 0, w: 0, p: 0});
+  const sel = V.statPlayer && stats.find(x => x.pid === V.statPlayer);
+  return `<div class="stack">
+    <div class="row" style="justify-content:space-between;align-items:flex-end">
+      <div><h1>Player Dashboard</h1><p class="lede">Every round each player has scores in. Best, worst and average count full 18-hole rounds only. Birdies are gross.</p></div>
+      <label class="f" for="yearSel">Season<select id="yearSel">${years.map(y => `<option value="${y}"${y === V.statYear ? " selected" : ""}>${y}</option>`).join("")}<option value="all"${V.statYear === "all" ? " selected" : ""}>All time</option></select></label>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><div class="k">Players</div><div class="v num">${stats.length}</div></div>
+      <div class="kpi"><div class="k">Player rounds</div><div class="v num">${tot.r}</div></div>
+      <div class="kpi"><div class="k">Birdies · ${esc(yearLabel)}</div><div class="v num">${tot.b}</div></div>
+      <div class="kpi"><div class="k">Pins won</div><div class="v num">${tot.p}</div></div>
+      <div class="kpi"><div class="k">Paid out</div><div class="v num">${money(tot.w)}</div></div>
+    </div>
+    ${sel ? playerCard(sel, yearLabel) : ""}
+    ${stats.length ? `<div class="panel" style="padding:0"><div class="scroll"><table>
+      <thead><tr>${cols.map(([c, l]) => `<th class="${c === "name" ? "" : "r"}"><button class="link" data-sort="${c}" style="text-transform:inherit;letter-spacing:inherit;font-size:inherit;font-weight:600;color:${c === k ? "var(--ink)" : "inherit"}">${l}${c === k ? (d < 0 ? " ↓" : " ↑") : ""}</button></th>`).join("")}</tr></thead>
+      <tbody>${stats.map(x => `<tr class="click" data-player="${esc(x.pid)}" tabindex="0"><td><b>${esc(x.name)}</b> <span class="small muted num">${esc(x.pid)}</span></td>
+        <td class="r num">${x.rounds}</td><td class="r num">${x.best ?? "–"}</td><td class="r num">${x.worst ?? "–"}</td><td class="r num">${x.avg == null ? "–" : x.avg.toFixed(1)}</td><td class="r num">${x.birdies}</td><td class="r num">${fmt1(x.bpr)}</td><td class="r num">${x.eagles}</td><td class="r num">${x.pins}</td><td class="r num"><b>${money(x.winnings)}</b></td><td class="r num">${fmt1(x.a3)}</td><td class="r num">${fmt1(x.a4)}</td><td class="r num">${fmt1(x.a5)}</td></tr>`).join("")}</tbody>
+    </table></div></div>` : `<div class="empty">${CUP}<b>No scores for ${esc(yearLabel)}</b>Stats appear here once scores are entered on the Scorecard tab.</div>`}
+  </div>`;
+}
+function playerCard(x, yearLabel){
+  const p = S.players[keyOf(x.pid)];
+  const bar = (par, avg) => { if (avg == null) return `<div class="barrow"><b>Par ${par}</b><div class="track"></div><span class="muted">–</span></div>`; const lo = par - 1, hi = par + 3; const pct = v => Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100)); return `<div class="barrow"><b>Par ${par}</b><div class="track" title="Par marked by the line"><i style="width:${pct(avg)}%"></i><span class="parline" style="left:${pct(par)}%"></span></div><span class="num">${avg.toFixed(2)} <span class="muted small">${avg - par >= 0 ? "+" : ""}${(avg - par).toFixed(2)}</span></span></div>`; };
+  return `<div class="panel">
+    <div class="row" style="justify-content:space-between;margin-bottom:12px"><div><h2>${esc(x.name)}</h2><span class="muted small num">ID ${esc(x.pid)} · handicap ${p?.handicap ?? "–"} · ${esc(yearLabel)}</span></div><button class="link" data-act="closeplayer">Close</button></div>
+    <div class="kpis" style="margin-bottom:16px">
+      <div class="kpi"><div class="k">Rounds</div><div class="v num">${x.rounds}</div></div>
+      <div class="kpi"><div class="k">Best / worst</div><div class="v num">${x.best ?? "–"} / ${x.worst ?? "–"}</div></div>
+      <div class="kpi"><div class="k">Birdies</div><div class="v num">${x.birdies}</div></div>
+      <div class="kpi"><div class="k">Birdies / round</div><div class="v num">${fmt1(x.bpr)}</div></div>
+      <div class="kpi"><div class="k">Pins</div><div class="v num">${x.pins}</div></div>
+      <div class="kpi"><div class="k">Winnings</div><div class="v num">${money(x.winnings)}</div></div>
+    </div>
+    <div class="grid2">
+      <div><h3 style="margin-bottom:10px">Average score by hole type</h3><div class="bars">${bar(3, x.a3)}${bar(4, x.a4)}${bar(5, x.a5)}</div><p class="small muted">Bar runs from one under par to three over; the line marks par.</p></div>
+      <div class="scroll"><h3 style="margin-bottom:6px">Rounds</h3><table><thead><tr><th>Date</th><th>Team</th><th class="r">Gross</th><th class="r">Pts</th><th class="r">Bird.</th><th class="r">Won</th></tr></thead>
+      <tbody>${x.history.sort((a, b) => b.date.localeCompare(a.date)).map(h => `<tr><td class="num">${esc(h.date)}</td><td class="small">${esc(h.team)}</td><td class="r num">${h.gross ?? `<span class="muted">${h.played} holes</span>`}</td><td class="r num">${h.pts}</td><td class="r num">${h.birdies}${h.eagles ? ` +${h.eagles}E` : ""}</td><td class="r num">${h.won ? money(h.won) : "–"}${h.pins ? ` <span class="pill" title="Pins">⚑${h.pins}</span>` : ""}</td></tr>`).join("")}</tbody></table></div>
+    </div>
+  </div>`;
+}
+
+/* ---------- Roster ---------- */
+function vRoster(){
+  const list = Object.entries(S.players).sort((a, b) => a[1].name.localeCompare(b[1].name));
+  const hasDemo = list.some(([, p]) => p.demo);
+  return `<div class="stack">
+    <div><h1>Roster</h1><p class="lede">Everyone who plays. A player's ID is how you sign them up for a round. Handicaps here are copied onto the round when they sign up.</p></div>
+    <div class="grid2">
+      <div class="panel"><h2>Add a player</h2>
+        <form class="row" id="addPlayerForm">
+          <label class="f" for="apId">Player ID<input id="apId" required style="width:110px"></label>
+          <label class="f" for="apName" style="flex:1">Name<input id="apName" required></label>
+          <label class="f" for="apHcp">Handicap<input id="apHcp" type="number" step="0.1" required style="width:90px"></label>
+          <button class="primary" type="submit">Save</button>
+        </form>
+      </div>
+      <div class="panel"><h2>Paste a list</h2>
+        <label class="f" for="bulk">One per line: ID, Name, Handicap<textarea id="bulk" placeholder="1001, Pat Rivera, 4.2&#10;1002, Sam Okafor, 12.8"></textarea></label>
+        <div class="row" style="margin-top:8px"><button data-act="bulk" class="primary">Import</button><span class="small muted">Existing IDs are updated.</span></div>
+      </div>
+    </div>
+    <div class="panel" style="padding:0">
+      <div class="row" style="justify-content:space-between;padding:12px 14px"><h2>${list.length} player${list.length === 1 ? "" : "s"}</h2>
+        <div class="row">${hasDemo ? confirmBtn("cleardemo", "Remove sample players", "danger") : `<button data-act="demo">Add 60 sample players</button>`}</div></div>
+      ${list.length ? `<div class="scroll"><table><thead><tr><th>ID</th><th>Name</th><th class="r">Handicap</th><th class="r">Group if all played</th><th></th></tr></thead><tbody>
+        ${(() => { const tiers = tierSplit(list.map(([, p]) => ({pid: p.playerId, hcp: p.handicap}))); const tierOf = {}; TIERS.forEach(t => tiers[t].forEach(s => tierOf[s.pid] = t));
+          return list.map(([k, p]) => `<tr><td class="num">${esc(p.playerId)}</td><td>${esc(p.name)}${p.demo ? ` <span class="pill">sample</span>` : ""}</td>
+          <td class="r"><input type="number" step="0.1" value="${p.handicap}" data-hcp="${esc(k)}" id="hcp-${esc(k)}" aria-label="Handicap for ${esc(p.name)}" style="width:80px;text-align:right"></td>
+          <td class="r">${tierOf[p.playerId] ? `<span class="tier ${tierOf[p.playerId]}">${tierOf[p.playerId]}</span>` : ""}</td>
+          <td class="r">${confirmBtn("delplayer:" + k, "Remove", "link")}</td></tr>`).join(""); })()}
+      </tbody></table></div>` : `<div class="empty" style="margin:0 14px 14px"><b>No players yet</b>Add players one at a time, paste a list, or load 60 sample players to try the team draw.</div>`}
+    </div>
+  </div>`;
+}
+
+/* ---------- Course ---------- */
+function vCourse(){
+  const c = course();
+  const cells = (arr, key) => arr.map((v, i) => `<td><input type="number" id="${key}-${i}" data-${key}="${i}" value="${v}" min="${key === "par" ? 3 : 1}" max="${key === "par" ? 6 : 18}" aria-label="${key === "par" ? "Par" : "Stroke index"} hole ${i + 1}"></td>`).join("");
+  const siOk = [...new Set(c.si)].length === 18;
+  return `<div class="stack">
+    <div><h1>Course</h1><p class="lede">Par sets the points for every hole. Stroke index is only used when a round has net points turned on. Changes apply to rounds you open from now on.</p></div>
+    <div class="panel">
+      <form id="courseForm" class="stack">
+        <label class="f" for="cName" style="max-width:320px">Course name<input id="cName" value="${esc(c.name)}"></label>
+        <div class="scroll"><table class="course-grid"><thead><tr><th>Hole</th>${c.par.map((_, i) => `<th style="text-align:center">${i + 1}</th>`).join("")}<th class="r">Total</th></tr></thead>
+        <tbody><tr><td><b>Par</b></td>${cells(c.par, "par")}<td class="r num"><b>${c.par.reduce((a, b) => a + b, 0)}</b></td></tr>
+        <tr><td><b>Stroke index</b></td>${cells(c.si, "si")}<td></td></tr></tbody></table></div>
+        ${siOk ? "" : `<p class="banner warn">Each stroke index from 1 to 18 should appear exactly once.</p>`}
+        <div class="row"><button class="primary" type="submit">Save course</button>
+          <span class="small muted num">${c.par.filter(p => p === 3).length} par 3s · ${c.par.filter(p => p === 4).length} par 4s · ${c.par.filter(p => p === 5).length} par 5s</span></div>
+      </form>
+    </div>
+  </div>`;
+}
+
+function emptyNeedRound(){ return `<div class="empty">${CUP}<b>No round selected</b>Open a round on the Sign-up &amp; Teams tab first.</div>`; }
+// in-page two-step confirmation (dialogs are not available here)
+function confirmBtn(key, label, cls){
+  if (V.confirm === key) return `<span class="confirm"><span class="small">Are you sure?</span><button class="danger" data-act="yes" data-key="${esc(key)}">Yes, ${esc(label.toLowerCase())}</button><button class="link" data-act="no">Cancel</button></span>`;
+  return `<button class="${cls}" data-act="ask" data-key="${esc(key)}">${esc(label)}</button>`;
+}
+
+/* ---------- actions ---------- */
+async function doConfirmed(key){
+  const r = curRound();
+  if (key === "delround" && r){ await store.deleteRound(r.id); V.roundId = null; toast("Round deleted"); }
+  else if (key === "draw" && r){ await store.patchRound(r.id, {teams: drawTeams(r), drawnAt: Date.now(), status: "teams"}); V.team = 0; toast("Teams redrawn"); }
+  else if (key === "cleardemo"){ for (const [k, p] of Object.entries(S.players)) if (p.demo) await store.deletePlayer(k); toast("Sample players removed"); }
+  else if (key.startsWith("delplayer:")){ await store.deletePlayer(key.slice(10)); toast("Player removed"); }
+}
+async function signUp(pid){
+  const r = curRound(); if (!r) return;
+  const p = S.players[keyOf(pid)];
+  if ((r.signups || []).some(s => s.pid === p.playerId)){ toast(`${p.name} is already signed up`); return; }
+  const signups = [...(r.signups || []), {pid: p.playerId, hcp: Number(p.handicap)}];
+  await store.patchRound(r.id, {signups});
+  toast(`${p.name} signed up · ${signups.length} in`);
+}
+const pendingWrites = {};
+function queueScore(pid, h, val){
+  const r = curRound(); if (!r) return;
+  const arr = (r.scores?.[pid] || Array(18).fill(null)).slice();
+  while (arr.length < 18) arr.push(null);
+  arr[h] = val;
+  r.scores ??= {}; r.scores[pid] = arr; // optimistic
+  patchScorecard();
+  clearTimeout(pendingWrites[pid]);
+  pendingWrites[pid] = setTimeout(async () => {
+    try { await store.patchRound(r.id, {scores: {[pid]: arr}}); document.querySelectorAll(`input[data-pid="${CSS.escape(pid)}"]`).forEach(i => delete i.dataset.dirty); }
+    catch (e) { toast("Score didn't save. Check your connection and re-enter it."); }
+  }, 500);
+}
+function demoPlayers(){
+  const first = ["Alex","Blake","Casey","Drew","Emery","Finley","Gray","Harper","Indy","Jordan","Kai","Logan","Morgan","Noel","Oakley","Parker","Quinn","Reese","Sawyer","Taylor"];
+  const last = ["Adams","Brooks","Chen","Diaz","Ellis","Foster","Garcia","Hughes","Ito","Jensen","Khan","Lopez","Miller","Nguyen","Ortiz"];
+  return Array.from({length: 60}, (_, i) => ({playerId: String(1001 + i), name: `${first[i % 20]} ${last[(i * 7) % 15]} (sample)`, handicap: Math.round((Math.random() * 30 + (i % 4 === 0 ? -1 : 2)) * 10) / 10, demo: true}));
+}
+function fakeScore(hcp, par){ const exp = par + hcp / 18; const r = Math.random(); let s = Math.round(exp + (r < .08 ? -1.6 : r < .25 ? -0.9 : r > .9 ? 1.8 : (Math.random() - .5) * 1.6)); return Math.max(par - 2, Math.min(par + 4, s)); }
+
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-act],[data-sort],tr[data-player]"); if (!b) return;
+  if (b.dataset.sort){ const c = b.dataset.sort; if (V.statSort === c) V.statDir *= -1; else { V.statSort = c; V.statDir = c === "name" || c === "best" || c === "avg" || c.startsWith("a") ? 1 : -1; } render(); return; }
+  if (b.dataset.player){ V.statPlayer = b.dataset.player; render(); $("#app").scrollIntoView({behavior: "smooth"}); return; }
+  const act = b.dataset.act; const r = curRound();
+  try {
+    if (act === "ask"){ V.confirm = b.dataset.key; render(); }
+    else if (act === "no"){ V.confirm = null; render(); }
+    else if (act === "yes"){ const k = b.dataset.key; V.confirm = null; await doConfirmed(k); render(); }
+    else if (act === "draw" && r){ await store.patchRound(r.id, {teams: drawTeams(r), drawnAt: Date.now(), status: "teams"}); V.team = 0; toast(`${Math.ceil(r.signups.length / 4)} teams drawn`); }
+    else if (act === "unsign" && r){ await store.patchRound(r.id, {signups: r.signups.filter(s => s.pid !== b.dataset.pid), teams: [], status: "signup"}); }
+    else if (act === "size"){
+      const n = +b.dataset.n;
+      b.parentElement.querySelectorAll(".size").forEach(x => x.setAttribute("aria-checked", String(x === b)));
+      if (b.dataset.target === "new") V.newCount = n;
+      else if (r){ await store.patchRound(r.id, {expected: n}); toast(`Set for ${n} players · ${n / 4} teams`); }
+    }
+    else if (act === "cancelnew"){ V.pendingNew = null; render(); }
+    else if (act === "team"){ V.team = +b.dataset.i; render(); patchScorecard(); }
+    else if (act === "finalize" && r){ await store.patchRound(r.id, {status: r.status === "final" ? "teams" : "final"}); toast(r.status === "final" ? "Round reopened" : "Round closed"); }
+    else if (act === "closeplayer"){ V.statPlayer = null; render(); }
+    else if (act === "demo"){ for (const p of demoPlayers()) await store.savePlayer(p); toast("60 sample players added"); }
+    else if (act === "fakescores" && r){ const scores = {}; r.teams.forEach(t => t.members.forEach(m => scores[m.pid] = r.par.map(p => fakeScore(m.hcp, p)))); await store.patchRound(r.id, {scores}); toast("Sample scores filled in"); render(); patchScorecard(); }
+    else if (act === "bulk"){
+      const lines = $("#bulk").value.split(/\n/).map(l => l.trim()).filter(Boolean); let n = 0, bad = 0;
+      for (const l of lines){ const [id, name, h] = l.split(/\s*[,\t;]\s*/); if (!id || !name || isNaN(parseFloat(h))){ bad++; continue; } await store.savePlayer({playerId: id.trim(), name: name.trim(), handicap: parseFloat(h)}); n++; }
+      toast(`${n} player${n === 1 ? "" : "s"} imported${bad ? `, ${bad} line${bad === 1 ? "" : "s"} skipped (need ID, Name, Handicap)` : ""}`); if (!bad) $("#bulk").value = "";
+    }
+  } catch (err){ toast("That didn't save. You may not have edit access, or the connection dropped."); }
+});
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches("tr[data-player]")) e.target.click(); });
+
+document.addEventListener("submit", async e => {
+  e.preventDefault(); const f = e.target; const r = curRound();
+  try {
+    if (f.id === "newRoundForm"){
+      const c = course();
+      const nr = {id: uid(), date: $("#nrDate").value, courseName: $("#nrCourse").value.trim() || c.name, par: c.par.slice(), si: c.si.slice(), expected: V.newCount, net: false, status: "signup", signups: [], teams: [], scores: {}, pins: {}, payout: {buyin: 0, first: 0, second: 0, third: 0, skin: 0, pin: 0}, createdAt: Date.now()};
+      await store.saveRound(nr); V.roundId = nr.id; lsSet("skins-round", nr.id); V.pendingNew = null; toast("Sign-up is open"); changed();
+      setTimeout(() => $("#suId")?.focus(), 50);
+    } else if (f.id === "signupForm"){
+      const id = $("#suId").value.trim(); if (!id) return;
+      if (S.players[keyOf(id)]){ V.pendingNew = null; await signUp(id); $("#suId").value = ""; $("#suId").focus(); }
+      else { V.pendingNew = id; render(); $("#npName")?.focus(); }
+    } else if (f.id === "newPlayerForm"){
+      const p = {playerId: V.pendingNew, name: $("#npName").value.trim(), handicap: parseFloat($("#npHcp").value)};
+      await store.savePlayer(p); S.players[keyOf(p.playerId)] = p; V.pendingNew = null; await signUp(p.playerId); render(); $("#suId")?.focus();
+    } else if (f.id === "addPlayerForm"){
+      const p = {playerId: $("#apId").value.trim(), name: $("#apName").value.trim(), handicap: parseFloat($("#apHcp").value)};
+      await store.savePlayer(p); toast(`${p.name} saved`); f.reset(); $("#apId").focus();
+    } else if (f.id === "courseForm"){
+      const c = {name: $("#cName").value.trim() || "Home Course", par: [...Array(18).keys()].map(i => Number($("#par-" + i).value) || 4), si: [...Array(18).keys()].map(i => Number($("#si-" + i).value) || i + 1)};
+      await store.saveCourse(c); toast("Course saved");
+    }
+  } catch (err){ toast("That didn't save. You may not have edit access, or the connection dropped."); }
+});
+
+document.addEventListener("input", e => {
+  const t = e.target;
+  if (t.matches(".cell input")){
+    t.value = t.value.replace(/\D/g, "").slice(0, 2);
+    t.dataset.dirty = "1";
+    const v = t.value ? Number(t.value) : null;
+    queueScore(t.dataset.pid, +t.dataset.h, v && v > 0 ? v : null);
+  }
+});
+document.addEventListener("keydown", e => {
+  const t = e.target; if (!t.matches?.(".cell input")) return;
+  if (e.key === "Enter" || e.key === "ArrowRight" || e.key === "ArrowLeft"){
+    if (e.key !== "Enter" && t.selectionStart !== (e.key === "ArrowRight" ? t.value.length : 0)) return;
+    const h = +t.dataset.h + (e.key === "ArrowLeft" ? -1 : 1);
+    const next = document.getElementById(`sc-${t.dataset.pid}-${h}`); if (next){ e.preventDefault(); next.focus(); next.select(); }
+  }
+});
+document.addEventListener("focusin", e => { if (e.target.matches?.(".cell input")) e.target.select(); });
+
+document.addEventListener("change", async e => {
+  const t = e.target; const r = curRound();
+  try {
+    if (t.id === "roundSel"){ V.roundId = t.value; lsSet("skins-round", t.value); V.team = 0; V.pendingNew = null; render(); if (route() === "scores") patchScorecard(); }
+    else if (t.id === "expCount" && r){ await store.patchRound(r.id, {expected: Number(t.value) || 0}); }
+    else if (t.id === "netTog" && r){ await store.patchRound(r.id, {net: t.checked}); }
+    else if (t.dataset.pay && r){ await store.patchRound(r.id, {payout: {[t.dataset.pay]: Number(t.value) || 0}}); }
+    else if (t.dataset.pin != null && t.dataset.pin !== undefined && r){ await store.patchRound(r.id, {pins: {[t.dataset.pin]: t.value || null}}); }
+    else if (t.dataset.hcp){ const p = S.players[t.dataset.hcp]; if (p) await store.savePlayer({...p, handicap: parseFloat(t.value) || 0}); toast("Handicap updated"); }
+    else if (t.id === "yearSel"){ V.statYear = t.value; V.statPlayer = null; render(); }
+  } catch (err){ toast("That didn't save. You may not have edit access, or the connection dropped."); }
+});
+
+window.addEventListener("hashchange", () => { V.confirm = null; render(); if (route() === "scores") patchScorecard(); });
+const origRender = render;
+render = function(){ origRender(); if (route() === "scores" && $("#scoreCard")) patchScorecard(); };
+boot();
+})();
+</script>
