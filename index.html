@@ -414,7 +414,7 @@ async function boot(){
 function needOrganizer(){ if (!S.organizer) throw {code: "auth"}; }
 async function run(q){ const {error} = await q; if (error) throw error; }
 function errMsg(e){
-  if (e?.code === "auth" || e?.code === "42501") return "Sign in as an organizer to make changes.";
+  if (e?.code === "auth" || e?.code === "42501") return "Only the admin account can make changes.";
   if (e?.code === "23503") return "That player has played in rounds, so they can't be removed.";
   if (e?.code === "23505") return "That ID is already taken.";
   return "That didn't save. Check your connection and try again.";
@@ -498,7 +498,6 @@ const store = {
     queueChanged();
   },
   async saveCourse(c){ needOrganizer(); const row = {id: "default", name: c.name, par: c.par, si: c.si}; await run(sb.from("courses").upsert(row)); applyChange("courses", row); queueChanged(); },
-  async addOrganizer(userId){ needOrganizer(); await run(sb.from("organizers").insert({user_id: userId})); },
 };
 const course = () => S.course || DEFAULT_COURSE;
 const playerName = pid => S.players[keyOf(pid)]?.name || pid;
@@ -524,10 +523,10 @@ function changed(){
   sel.innerHTML = rs.length ? rs.map(r => `<option value="${esc(r.id)}"${r.id === V.roundId ? " selected" : ""}>${esc(r.date)} · ${esc(r.courseName || "Round")}${r.status === "final" ? " ✓" : ""}</option>`).join("") : `<option value="">No rounds yet</option>`;
   const pill = $("#modePill");
   const good = S.mode === "cloud" && !S.error;
-  pill.textContent = S.mode === "error" ? "App didn't load" : S.mode === "loading" ? (S.slow ? "Still connecting…" : "Connecting…") : S.error ? "Can't reach saved data" : (S.live ? "Live" : "Saved") + (S.organizer ? " · organizer" : " · view only");
+  pill.textContent = S.mode === "error" ? "App didn't load" : S.mode === "loading" ? (S.slow ? "Still connecting…" : "Connecting…") : S.error ? "Can't reach saved data" : (S.live ? "Live" : "Saved") + (S.organizer ? " · admin" : " · view only");
   pill.className = "pill " + (good ? "ok" : "warn");
   const acct = $("#acctLink");
-  acct.textContent = S.user ? (S.organizer ? "Organizer" : "Signed in") : "Sign in";
+  acct.textContent = S.user ? (S.organizer ? "Admin" : "Signed in") : "Sign in";
   // scorecard patches in place so typing isn't interrupted
   if (route() === "scores" && $("#scoreCard") && lastSig === scoreSig()){ patchScorecard(); return; }
   render();
@@ -547,7 +546,7 @@ function render(){
   const views = {signup: vSignup, scores: vScores, board: vBoard, dashboard: vDashboard, roster: vRoster, course: vCourse, account: vAccount};
   const active = document.activeElement?.id;
   const notes = (S.error ? `<div class="banner warn" style="margin-bottom:14px">Saved data can't be reached right now. Reload the page when your connection is back.</div>` : "")
-    + (!S.organizer && r !== "account" ? `<div class="banner" style="margin-bottom:14px">You're viewing. <a href="#account">Sign in</a> as an organizer to sign players up, draw teams or enter scores.</div>` : "");
+    + (!S.organizer && r !== "account" ? `<div class="banner" style="margin-bottom:14px">You're viewing. <a href="#account">Sign in</a> as the admin to sign players up, draw teams, enter scores or set payouts.</div>` : "");
   app.innerHTML = notes + views[r]();
   lastSig = r === "scores" ? scoreSig() : "";
   if (active){ const el = document.getElementById(active); if (el && el.tagName !== "BUTTON") el.focus(); }
@@ -922,25 +921,18 @@ function vCourse(){
 /* ---------- Account ---------- */
 function vAccount(){
   if (!S.user) return `<div class="stack">
-    <div><div class="eyebrow">Organizers</div><h1>Sign in</h1><p class="lede">Anyone with the link can follow the leaderboard. Sign in to sign players up, draw teams, enter scores and set payouts.</p></div>
+    <div><div class="eyebrow">Admin</div><h1>Sign in</h1><p class="lede">Anyone with the link can follow the leaderboard and player stats. Only the admin account can sign players up, draw teams, enter scores and set payouts.</p></div>
     <div class="panel authbox"><form id="authForm" class="stack" style="gap:12px">
       <label class="f" for="auEmail">Email<input id="auEmail" type="email" autocomplete="email" required></label>
       <label class="f" for="auPass">Password<input id="auPass" type="password" autocomplete="current-password" minlength="8" required></label>
       <div class="row"><button class="primary" type="submit" data-mode="in">Sign in</button><button type="submit" data-mode="up">Create account</button></div>
-      <p class="small muted" id="authMsg" style="margin:0">New here? Create an account, confirm it from the email Supabase sends, then sign in. The first account to sign in becomes the organizer.</p>
+      <p class="small muted" id="authMsg" style="margin:0">Setting up the admin? Create the account, confirm it from the email Supabase sends, then sign in.</p>
     </form></div></div>`;
   return `<div class="stack">
-    <div><div class="eyebrow">Account</div><h1>${S.organizer ? "Organizer" : "Signed in"}</h1><p class="lede">Signed in as ${esc(S.user.email)}.</p></div>
-    <div class="grid2">
-      <div class="panel"><h2>Access</h2>
-        ${S.organizer ? `<p>You can make changes to players, rounds, scores and payouts.</p>` : `<p>This account can view but not change anything yet. Send an organizer your user ID below so they can add you.</p>`}
-        <p class="small muted" style="margin-bottom:4px">Your user ID</p><p class="mono" style="margin-top:0">${esc(S.user.id)}</p>
-        <button data-act="signout">Sign out</button>
-      </div>
-      ${S.organizer ? `<div class="panel"><h2>Add an organizer</h2>
-        <p class="small muted" style="margin-top:0">They create an account and sign in first, then send you the user ID shown on their account page.</p>
-        <form class="row" id="orgForm"><label class="f" for="orgId" style="flex:1">User ID<input id="orgId" required pattern="[0-9a-fA-F-]{36}"></label><button class="primary" type="submit">Add</button></form>
-      </div>` : ""}
+    <div><div class="eyebrow">Account</div><h1>${S.organizer ? "Admin" : "Signed in"}</h1><p class="lede">Signed in as ${esc(S.user.email)}.</p></div>
+    <div class="panel authbox"><h2>Access</h2>
+      ${S.organizer ? `<p>This is the admin account. It can sign players up, draw teams, enter scores and set payouts.</p>` : `<p>This account can view only. Only the admin account can make changes.</p>`}
+      <button data-act="signout">Sign out</button>
     </div></div>`;
 }
 
@@ -1033,7 +1025,6 @@ document.addEventListener("submit", async e => {
     return;
   }
   try {
-    if (f.id === "orgForm"){ await store.addOrganizer($("#orgId").value.trim()); toast("Organizer added"); f.reset(); return; }
     if (f.id === "newRoundForm"){
       const c = course();
       const nr = {id: crypto.randomUUID(), date: $("#nrDate").value, courseName: $("#nrCourse").value.trim() || c.name, par: c.par.slice(), si: c.si.slice(), expected: V.newCount, net: false, status: "signup", signups: [], teams: [], scores: {}, pins: {}, payout: {buyin: 0, first: 0, second: 0, third: 0, skin: 0, pin: 0}, createdAt: Date.now()};
