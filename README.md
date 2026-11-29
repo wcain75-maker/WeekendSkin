@@ -2,7 +2,7 @@
 
 A web app for running a team golf skins game.
 
-Live app: https://claude.ai/artifact/LvUEH7XovyvWmeCH84Em1e
+Live app: https://wcain75-maker.github.io/WeekendSkin/
 
 ## How the game works
 
@@ -25,4 +25,5 @@ For each player: rounds played, best and worst 18-hole score, average score, bir
 ## Files
 
 - `index.html` is the whole app: page, styles and code in one file.
-- Players, rounds and scores are saved in the live app's own storage, not in this repository.
+- Players, rounds, scores and payouts are saved in a Supabase (Postgres) database, not in this repository.
+- Anyone with the link can view. Only the admin account can sign players up, draw teams, enter scores and set payouts.
