@@ -28,6 +28,10 @@ The Leaderboard & Payouts page shows money in, paid and left over for each game.
 
 For each player: rounds played, best and worst 18-hole score, average score, birdies year-to-date, birdies per round, eagles, pins won, winnings, and average score on par 3s, par 4s and par 5s.
 
+## Player accounts
+
+Players can join from the **Join / Sign in** button with their email, a password and their player ID. The admin approves each request on the Roster page; once approved, the player gets a **My Stats** page with their own numbers. The full Player Dashboard stays visible to everyone. Only the admin can change data.
+
 ## Files
 
 - `index.html` is the whole app: page, styles and code in one file.

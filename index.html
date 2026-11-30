@@ -247,6 +247,7 @@ details summary{cursor:pointer;font-weight:600}
       <a href="#scores">Scorecard</a>
       <a href="#board">Leaderboard &amp; Payouts</a>
       <a href="#dashboard">Player Dashboard</a>
+      <a href="#me" id="meTab">My Stats</a>
       <a href="#roster">Roster</a>
       <a href="#course">Course</a>
     </nav>
@@ -399,7 +400,7 @@ function moneySummary(round){
 // The publishable key is meant to be public; row level security decides who can change data.
 const SB_URL = "https://mkljlcfgmavkccnqrjks.supabase.co";
 const SB_KEY = "sb_publishable_bHYU7vwGsX5tKkPQ8VgRTQ_EIBPfyCc";
-const S = { players: {}, rounds: {}, course: null, mode: "loading", user: null, organizer: false, live: false };
+const S = { players: {}, rounds: {}, links: {}, course: null, mode: "loading", user: null, organizer: false, live: false };
 let sb = null;
 
 const toPlayer = row => ({playerId: row.player_id, name: row.name, handicap: Number(row.handicap), demo: !!row.demo});
@@ -428,6 +429,7 @@ function applyChange(table, row, del){
   else if (table === "round_players") applyRP(row, del);
   else if (table === "scores") applyScore(row, del);
   else if (table === "pins") applyPin(row, del);
+  else if (table === "player_links"){ if (del) delete S.links[row.user_id]; else S.links[row.user_id] = {...row}; }
 }
 let changeQueued = false;
 function queueChanged(){ if (changeQueued) return; changeQueued = true; requestAnimationFrame(() => { changeQueued = false; changed(); }); }
@@ -448,12 +450,24 @@ async function loadAll(){
   rounds.forEach(x => applyChange("rounds", x)); rps.forEach(x => applyChange("round_players", x));
   scores.forEach(x => applyChange("scores", x)); pins.forEach(x => applyChange("pins", x));
 }
+async function loadLinks(){
+  S.links = {};
+  if (!S.user) return;
+  try { (await fetchAll("player_links")).forEach(x => applyChange("player_links", x)); } catch {}
+}
 async function onAuth(session){
+  const prev = S.user?.id;
   S.user = session?.user || null;
   S.organizer = false;
   if (S.user){ const {data, error} = await sb.rpc("claim_organizer"); S.organizer = !error && !!data; }
+  if (S.user?.id !== prev) await loadLinks();
+  // a new account that gave its player ID at sign-up asks for the link on first sign-in
+  const wanted = S.user?.user_metadata?.player_id;
+  if (S.user && wanted && !S.links[S.user.id] && S.players[keyOf(wanted)]){ try { await store.requestLink(wanted); } catch {} }
   queueChanged();
 }
+const myLink = () => (S.user && S.links[S.user.id]) || null;
+const myPlayerId = () => myLink()?.status === "approved" ? myLink().player_id : null;
 async function boot(){
   if (!window.supabase?.createClient){ S.mode = "error"; S.error = "library"; changed(); return; }
   sb = window.supabase.createClient(SB_URL, SB_KEY);
@@ -478,6 +492,7 @@ function errMsg(e){
   if (e?.code === "auth" || e?.code === "42501") return "Only the admin account can make changes.";
   if (e?.code === "23503") return "That player has played in rounds, so they can't be removed.";
   if (e?.code === "23505") return "That ID is already taken.";
+  if (e?.code === "noplayer") return "That player ID isn't on the roster. Check it with the admin.";
   return "That didn't save. Check your connection and try again.";
 }
 const store = {
@@ -558,6 +573,23 @@ const store = {
     }
     queueChanged();
   },
+  // player account links: players request, the admin approves
+  async requestLink(pid){
+    if (!S.user) throw {code: "auth"};
+    pid = String(pid).trim();
+    if (!S.players[keyOf(pid)]) throw {code: "noplayer"};
+    const row = {user_id: S.user.id, player_id: S.players[keyOf(pid)].playerId, email: S.user.email, status: "pending"};
+    await run(sb.from("player_links").insert(row));
+    applyChange("player_links", {...row, created_at: new Date().toISOString()}); queueChanged();
+  },
+  async withdrawLink(){ if (!S.user) return; await run(sb.from("player_links").delete().eq("user_id", S.user.id)); delete S.links[S.user.id]; queueChanged(); },
+  async approveLink(userId){
+    needOrganizer();
+    const upd = {status: "approved", approved_at: new Date().toISOString()};
+    await run(sb.from("player_links").update(upd).eq("user_id", userId));
+    S.links[userId] = {...S.links[userId], ...upd}; queueChanged();
+  },
+  async rejectLink(userId){ needOrganizer(); await run(sb.from("player_links").delete().eq("user_id", userId)); delete S.links[userId]; queueChanged(); },
   async saveCourse(c){ needOrganizer(); const row = {id: "default", name: c.name, par: c.par, si: c.si}; await run(sb.from("courses").upsert(row)); applyChange("courses", row); queueChanged(); },
 };
 const course = () => S.course || DEFAULT_COURSE;
@@ -573,7 +605,7 @@ function sizePicker(target, selected, disabled){
   return `<div class="sizes" role="radiogroup" aria-label="Number of players">${SIZES.map(n => `<button type="button" class="size" role="radio" aria-checked="${n === selected}" data-act="size" data-target="${target}" data-n="${n}"${disabled ? " disabled" : ""}>${FOURSOME}<span class="n num">${n}</span><span class="t">${n / 4} team${n === 4 ? "" : "s"}</span></button>`).join("")}</div>`;
 }
 const curRound = () => S.rounds[V.roundId] || null;
-function route(){ const h = location.hash.slice(1); return ["signup","scores","board","dashboard","roster","course","account"].includes(h) ? h : "signup"; }
+function route(){ const h = location.hash.slice(1); return ["signup","scores","board","dashboard","me","roster","course","account"].includes(h) ? h : "signup"; }
 
 let lastSig = "";
 function changed(){
@@ -587,7 +619,7 @@ function changed(){
   pill.textContent = S.mode === "error" ? "App didn't load" : S.mode === "loading" ? (S.slow ? "Still connecting…" : "Connecting…") : S.error ? "Can't reach saved data" : (S.live ? "Live" : "Saved") + (S.organizer ? " · admin" : " · view only");
   pill.className = "pill " + (good ? "ok" : "warn");
   const acct = $("#acctLink");
-  acct.textContent = S.user ? (S.organizer ? "Admin" : "Signed in") : "Sign in";
+  acct.textContent = S.user ? (S.organizer ? "Admin" : myPlayerId() ? "My account" : "Signed in") : "Join / Sign in";
   // scorecard patches in place so typing isn't interrupted
   if (route() === "scores" && $("#scoreCard") && lastSig === scoreSig()){ patchScorecard(); return; }
   render();
@@ -604,10 +636,10 @@ function render(){
   if (S.mode === "loading"){
     app.innerHTML = `<div class="empty">${CUP}<b>Loading the clubhouse…</b>${S.slow ? "This is taking longer than usual. Check your connection." : "Connecting to saved players and rounds."}</div>`; return;
   }
-  const views = {signup: vSignup, scores: vScores, board: vBoard, dashboard: vDashboard, roster: vRoster, course: vCourse, account: vAccount};
+  const views = {signup: vSignup, scores: vScores, board: vBoard, dashboard: vDashboard, roster: vRoster, course: vCourse, account: vAccount, me: vMe};
   const active = document.activeElement?.id;
   const notes = (S.error ? `<div class="banner warn" style="margin-bottom:14px">Saved data can't be reached right now. Reload the page when your connection is back.</div>` : "")
-    + (!S.organizer && r !== "account" ? `<div class="banner" style="margin-bottom:14px">You're viewing. <a href="#account">Sign in</a> as the admin to sign players up, draw teams, enter scores or set payouts.</div>` : "");
+    + (!S.organizer && ["signup","scores","roster","course"].includes(r) ? `<div class="banner" style="margin-bottom:14px">You're viewing. <a href="#account">Sign in</a> as the admin to sign players up, draw teams, enter scores or set payouts.</div>` : "");
   app.innerHTML = notes + views[r]();
   lastSig = r === "scores" ? scoreSig() : "";
   if (active){ const el = document.getElementById(active); if (el && el.tagName !== "BUTTON") el.focus(); }
@@ -917,11 +949,11 @@ function vDashboard(){
     </table></div></div>` : `<div class="empty">${CUP}<b>No scores for ${esc(yearLabel)}</b>Stats appear here once scores are entered on the Scorecard tab.</div>`}
   </div>`;
 }
-function playerCard(x, yearLabel){
+function playerCard(x, yearLabel, own){
   const p = S.players[keyOf(x.pid)];
   const bar = (par, avg) => { if (avg == null) return `<div class="barrow"><b>Par ${par}</b><div class="track"></div><span class="muted">–</span></div>`; const lo = par - 1, hi = par + 3; const pct = v => Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100)); return `<div class="barrow"><b>Par ${par}</b><div class="track" title="Par marked by the line"><i style="width:${pct(avg)}%"></i><span class="parline" style="left:${pct(par)}%"></span></div><span class="num">${avg.toFixed(2)} <span class="muted small">${avg - par >= 0 ? "+" : ""}${(avg - par).toFixed(2)}</span></span></div>`; };
   return `<div class="panel">
-    <div class="row" style="justify-content:space-between;margin-bottom:12px"><div><h2>${esc(x.name)}</h2><span class="muted small num">ID ${esc(x.pid)} · handicap ${p?.handicap ?? "–"} · ${esc(yearLabel)}</span></div><button class="link" data-act="closeplayer">Close</button></div>
+    <div class="row" style="justify-content:space-between;margin-bottom:12px"><div><h2>${esc(x.name)}</h2><span class="muted small num">ID ${esc(x.pid)} · handicap ${p?.handicap ?? "–"} · ${esc(yearLabel)}</span></div>${own ? "" : `<button class="link" data-act="closeplayer">Close</button>`}</div>
     <div class="kpis" style="margin-bottom:16px">
       <div class="kpi"><div class="k">Rounds</div><div class="v num">${x.rounds}</div></div>
       <div class="kpi"><div class="k">Best / worst</div><div class="v num">${x.best ?? "–"} / ${x.worst ?? "–"}</div></div>
@@ -942,8 +974,20 @@ function playerCard(x, yearLabel){
 function vRoster(){
   const list = Object.entries(S.players).sort((a, b) => a[1].name.localeCompare(b[1].name));
   const hasDemo = list.some(([, p]) => p.demo);
+  const links = Object.values(S.links || {});
+  const pending = links.filter(l => l.status === "pending").sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+  const linkedTo = {}; links.filter(l => l.status === "approved").forEach(l => linkedTo[l.player_id] = l);
+  const approvals = S.organizer ? `<div class="panel" style="padding:0">
+      <div class="row" style="justify-content:space-between;padding:12px 14px"><h2>Player account requests</h2><span class="pill ${pending.length ? "warn" : ""}">${pending.length} waiting</span></div>
+      ${pending.length ? `<div class="scroll"><table><thead><tr><th>Email</th><th>Asked for</th><th>Roster name</th><th></th></tr></thead><tbody>
+        ${pending.map(l => { const p = S.players[keyOf(l.player_id)], taken = linkedTo[l.player_id]; return `<tr><td>${esc(l.email || "–")}</td><td class="num">${esc(l.player_id)}</td>
+          <td>${p ? esc(p.name) : `<span class="muted">Not on roster</span>`}${taken ? ` <span class="pill warn">already linked to ${esc(taken.email || "another account")}</span>` : ""}</td>
+          <td class="r"><span class="row" style="justify-content:flex-end;gap:6px"><button class="primary" data-act="approvelink" data-uid="${esc(l.user_id)}"${taken ? " disabled" : ""}>Approve</button><button class="link" data-act="rejectlink" data-uid="${esc(l.user_id)}">Reject</button></span></td></tr>`; }).join("")}
+      </tbody></table></div>` : `<p class="small muted" style="margin:0 14px 14px">When a player joins with their player ID, their request shows up here for you to approve. Only approved players can open their own stats page.</p>`}
+    </div>` : "";
   return `<div class="stack">
     <div><h1>Roster</h1><p class="lede">Everyone who plays. A player's ID is how you sign them up for a round. Handicaps here are copied onto the round when they sign up.</p></div>
+    ${approvals}
     <div class="grid2">
       <div class="panel"><h2>Add a player</h2>
         <form class="row" id="addPlayerForm">
@@ -963,7 +1007,7 @@ function vRoster(){
         <div class="row">${hasDemo ? confirmBtn("cleardemo", "Remove sample players", "danger") : `<button data-act="demo">Add 60 sample players</button>`}</div></div>
       ${list.length ? `<div class="scroll"><table><thead><tr><th>ID</th><th>Name</th><th class="r">Handicap</th><th class="r">Group if all played</th><th></th></tr></thead><tbody>
         ${(() => { const tiers = tierSplit(list.map(([, p]) => ({pid: p.playerId, hcp: p.handicap}))); const tierOf = {}; TIERS.forEach(t => tiers[t].forEach(s => tierOf[s.pid] = t));
-          return list.map(([k, p]) => `<tr><td class="num">${esc(p.playerId)}</td><td>${esc(p.name)}${p.demo ? ` <span class="pill">sample</span>` : ""}</td>
+          return list.map(([k, p]) => `<tr><td class="num">${esc(p.playerId)}</td><td>${esc(p.name)}${p.demo ? ` <span class="pill">sample</span>` : ""}${S.organizer && linkedTo[p.playerId] ? ` <span class="pill ok" title="${esc(linkedTo[p.playerId].email || "")}">has account</span> ${confirmBtn("unlink:" + linkedTo[p.playerId].user_id, "Unlink", "link")}` : ""}</td>
           <td class="r"><input type="number" step="0.1" value="${p.handicap}" data-hcp="${esc(k)}" id="hcp-${esc(k)}" aria-label="Handicap for ${esc(p.name)}" style="width:80px;text-align:right"></td>
           <td class="r">${tierOf[p.playerId] ? `<span class="tier ${tierOf[p.playerId]}">${tierOf[p.playerId]}</span>` : ""}</td>
           <td class="r">${confirmBtn("delplayer:" + k, "Remove", "link")}</td></tr>`).join(""); })()}
@@ -995,20 +1039,56 @@ function vCourse(){
 
 /* ---------- Account ---------- */
 function vAccount(){
-  if (!S.user) return `<div class="stack">
-    <div><div class="eyebrow">Admin</div><h1>Sign in</h1><p class="lede">Anyone with the link can follow the leaderboard and player stats. Only the admin account can sign players up, draw teams, enter scores and set payouts.</p></div>
-    <div class="panel authbox"><form id="authForm" class="stack" style="gap:12px">
+  if (!S.user){
+    const joining = V.authMode !== "in";
+    return `<div class="stack">
+    <div><div class="eyebrow">Players</div><h1>${joining ? "Join Skins Card" : "Sign in"}</h1><p class="lede">${joining ? "Create your account with your player ID to get your own stats page: rounds, best and worst scores, birdies, pins, winnings and your average on par 3s, 4s and 5s." : "Welcome back. Sign in to see your stats."}</p></div>
+    <div class="teamtabs" role="group" aria-label="Account"><button aria-pressed="${joining}" data-act="authmode" data-mode="up">Join</button><button aria-pressed="${!joining}" data-act="authmode" data-mode="in">Sign in</button></div>
+    <div class="panel authbox"><form id="authForm" class="stack" style="gap:12px" data-mode="${joining ? "up" : "in"}">
+      ${joining ? `<label class="f" for="auPid">Your player ID<input id="auPid" required autocomplete="off" placeholder="Ask the organizer if you don't know it"></label>` : ""}
       <label class="f" for="auEmail">Email<input id="auEmail" type="email" autocomplete="email" required></label>
-      <label class="f" for="auPass">Password<input id="auPass" type="password" autocomplete="current-password" minlength="8" required></label>
-      <div class="row"><button class="primary" type="submit" data-mode="in">Sign in</button><button type="submit" data-mode="up">Create account</button></div>
-      <p class="small muted" id="authMsg" style="margin:0">Setting up the admin? Create the account, confirm it from the email Supabase sends, then sign in.</p>
+      <label class="f" for="auPass">Password${joining ? " (8+ characters)" : ""}<input id="auPass" type="password" autocomplete="${joining ? "new-password" : "current-password"}" minlength="8" required></label>
+      <div class="row"><button class="primary" type="submit">${joining ? "Create account" : "Sign in"}</button></div>
+      <p class="small muted" id="authMsg" style="margin:0">${joining ? "We'll email you a confirmation link. After you confirm and sign in, the organizer approves your player ID and your stats page opens up." : "New here? Choose Join above."}</p>
     </form></div></div>`;
+  }
+  const link = myLink(), lp = link && S.players[keyOf(link.player_id)];
+  const linkPanel = !link ? `<div class="panel authbox"><h2>Link your player ID</h2>
+      <p class="small muted" style="margin-top:0">Enter the player ID the organizer uses for you. They'll approve it, then your stats page opens up.</p>
+      <form class="row" id="linkForm"><label class="f" for="lnPid" style="flex:1">Player ID<input id="lnPid" required autocomplete="off"></label><button class="primary" type="submit">Send request</button></form></div>`
+    : link.status === "pending" ? `<div class="panel authbox"><h2>Waiting for approval</h2>
+      <p>You asked to link <b>${esc(lp?.name || link.player_id)}</b> (ID ${esc(link.player_id)}). The organizer will approve it soon.</p>
+      ${confirmBtn("withdraw", "Cancel request", "link")}</div>`
+    : `<div class="panel authbox"><h2>Your player</h2><p>Linked to <b>${esc(lp?.name || link.player_id)}</b> (ID ${esc(link.player_id)}).</p>
+      <a class="acct" href="#me" style="display:inline-block">See my stats</a></div>`;
   return `<div class="stack">
-    <div><div class="eyebrow">Account</div><h1>${S.organizer ? "Admin" : "Signed in"}</h1><p class="lede">Signed in as ${esc(S.user.email)}.</p></div>
-    <div class="panel authbox"><h2>Access</h2>
-      ${S.organizer ? `<p>This is the admin account. It can sign players up, draw teams, enter scores and set payouts.</p>` : `<p>This account can view only. Only the admin account can make changes.</p>`}
-      <button data-act="signout">Sign out</button>
+    <div><div class="eyebrow">Account</div><h1>${S.organizer ? "Admin" : lp && link.status === "approved" ? esc(lp.name.replace(/\s*\(sample\)$/, "")) : "Signed in"}</h1><p class="lede">Signed in as ${esc(S.user.email)}.</p></div>
+    <div class="grid2">
+      ${linkPanel}
+      <div class="panel authbox"><h2>Access</h2>
+        ${S.organizer ? `<p>This is the admin account. It can sign players up, draw teams, enter scores, set payouts and approve player accounts.</p>` : `<p>You can follow every round and see all stats. Only the admin can make changes.</p>`}
+        <button data-act="signout">Sign out</button>
+      </div>
     </div></div>`;
+}
+
+/* ---------- My stats ---------- */
+function vMe(){
+  if (!S.user) return `<div class="stack"><h1>My stats</h1><div class="empty">${CUP}<b>Join to see your stats</b><a href="#account">Create an account</a> with your player ID, or sign in.</div></div>`;
+  const pid = myPlayerId(), link = myLink();
+  if (!pid) return `<div class="stack"><h1>My stats</h1><div class="empty">${CUP}<b>${link ? "Waiting for approval" : "Link your player ID"}</b>${link ? "The organizer hasn't approved your player ID yet." : `Add your player ID on your <a href="#account">account page</a>.`}</div></div>`;
+  const years = [...new Set(Object.values(S.rounds).map(r => String(r.date).slice(0, 4)))].sort().reverse();
+  if (!years.includes(V.statYear) && V.statYear !== "all") years.unshift(V.statYear);
+  const x = computeStats(V.statYear).find(s => s.pid === pid);
+  const p = S.players[keyOf(pid)];
+  const yearLabel = V.statYear === "all" ? "All time" : V.statYear + " YTD";
+  return `<div class="stack">
+    <div class="row" style="justify-content:space-between;align-items:flex-end">
+      <div><div class="eyebrow">My stats · ID ${esc(pid)}</div><h1>${esc((p?.name || pid).replace(/\s*\(sample\)$/, ""))}</h1><p class="lede">Handicap ${p?.handicap ?? "–"}.</p></div>
+      <label class="f" for="yearSel">Season<select id="yearSel">${years.map(y => `<option value="${y}"${y === V.statYear ? " selected" : ""}>${y}</option>`).join("")}<option value="all"${V.statYear === "all" ? " selected" : ""}>All time</option></select></label>
+    </div>
+    ${x ? playerCard(x, yearLabel, true) : `<div class="empty">${CUP}<b>No rounds yet for ${esc(yearLabel)}</b>Your stats show up here after your first round with scores.</div>`}
+  </div>`;
 }
 
 function emptyNeedRound(){ return `<div class="empty">${CUP}<b>No round selected</b>Open a round on the Sign-up &amp; Teams tab first.</div>`; }
@@ -1025,6 +1105,8 @@ async function doConfirmed(key){
   else if (key === "draw" && r){ await store.patchRound(r.id, {teams: drawTeams(r), drawnAt: Date.now(), status: "teams"}); V.team = 0; toast("Teams redrawn"); }
   else if (key === "cleardemo"){ await store.clearDemo(); toast("Sample players removed"); }
   else if (key.startsWith("delplayer:")){ await store.deletePlayer(key.slice(10)); toast("Player removed"); }
+  else if (key === "withdraw"){ await store.withdrawLink(); toast("Request cancelled"); }
+  else if (key.startsWith("unlink:")){ await store.rejectLink(key.slice(7)); toast("Account unlinked"); }
 }
 async function signUp(pid){
   const r = curRound(); if (!r) return;
@@ -1078,6 +1160,9 @@ document.addEventListener("click", async e => {
     else if (act === "closeplayer"){ V.statPlayer = null; render(); }
     else if (act === "demo"){ await store.savePlayers(demoPlayers()); toast("60 sample players added"); }
     else if (act === "signout"){ await sb.auth.signOut(); toast("Signed out"); }
+    else if (act === "authmode"){ V.authMode = b.dataset.mode; render(); }
+    else if (act === "approvelink"){ await store.approveLink(b.dataset.uid); toast("Approved"); }
+    else if (act === "rejectlink"){ await store.rejectLink(b.dataset.uid); toast("Request removed"); }
     else if (act === "fakescores" && r){ const scores = {}; r.teams.forEach(t => t.members.forEach(m => scores[m.pid] = r.par.map(p => fakeScore(m.hcp, p)))); await store.patchRound(r.id, {scores}); toast("Sample scores filled in"); render(); patchScorecard(); }
     else if (act === "bulk"){
       const lines = $("#bulk").value.split(/\n/).map(l => l.trim()).filter(Boolean); let n = 0, bad = 0;
@@ -1091,12 +1176,20 @@ document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.ma
 document.addEventListener("submit", async e => {
   e.preventDefault(); const f = e.target; const r = curRound();
   if (f.id === "authForm"){
-    const mode = e.submitter?.dataset.mode || "in", email = $("#auEmail").value.trim(), password = $("#auPass").value, msg = $("#authMsg");
+    const mode = f.dataset.mode || "in", email = $("#auEmail").value.trim(), password = $("#auPass").value, msg = $("#authMsg");
+    const pid = mode === "up" ? $("#auPid").value.trim() : "";
+    if (mode === "up" && !S.players[keyOf(pid)]){ msg.textContent = `Player ID ${pid} isn't on the roster. Check it with the organizer.`; return; }
     msg.textContent = mode === "up" ? "Creating your account…" : "Signing in…";
-    const {data, error} = mode === "up" ? await sb.auth.signUp({email, password, options: location.protocol.startsWith("http") ? {emailRedirectTo: location.origin + location.pathname} : {}}) : await sb.auth.signInWithPassword({email, password});
+    const opts = {data: {player_id: pid && S.players[keyOf(pid)].playerId}};
+    if (location.protocol.startsWith("http")) opts.emailRedirectTo = location.origin + location.pathname;
+    const {data, error} = mode === "up" ? await sb.auth.signUp({email, password, options: opts}) : await sb.auth.signInWithPassword({email, password});
     if (error) msg.textContent = error.message.includes("Email not confirmed") ? "Confirm your account from the email Supabase sent, then sign in." : error.message.includes("Invalid login") ? "That email and password don't match. Try again or create an account." : error.message;
-    else if (mode === "up" && !data.session) msg.textContent = "Account created. Open the confirmation email from Supabase, then come back and sign in.";
-    else { toast("Signed in"); location.hash = "#signup"; }
+    else if (mode === "up" && !data.session){ msg.textContent = "Account created. Open the confirmation email from Supabase, then come back and sign in."; V.authMode = "in"; }
+    else { toast("Signed in"); location.hash = "#account"; }
+    return;
+  }
+  if (f.id === "linkForm"){
+    try { await store.requestLink($("#lnPid").value); toast("Request sent to the organizer"); } catch (err){ toast(errMsg(err)); }
     return;
   }
   try {
