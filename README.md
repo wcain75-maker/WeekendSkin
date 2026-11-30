@@ -16,7 +16,13 @@ Live app: https://wcain75-maker.github.io/WeekendSkin/
 
 ## Payouts
 
-Set per-player amounts for 1st, 2nd and 3rd place, per skin and per closest-to-the-pin on each par 3. Tied teams split the payouts for the places they cover.
+Each player pays a $20 entry: $10 to the team game, $5 to skins and $5 to pins.
+
+- **Team game:** pot = $10 x players. With 16 or fewer players the 1st-place team takes it all. With 20 or more it pays 50% / 30% / 20% to 1st, 2nd and 3rd. Each team splits its share evenly. Ties on points are broken by team points on hole 4, then hole 15, then the front 9, then the back 9; teams still tied split the places they cover.
+- **Skins:** individual. With 16 or fewer players there is one skins game; with 20 or more there are two, A & B players and C & D players. A skin is the outright most points on a hole within the group; ties win nothing. Each group's pot ($5 x its players) is split evenly across the skins won in it.
+- **Pins:** $5 per closest-to-the-pin, using the same groups as skins, so with 20 or more players each par 3 has an A & B pin and a C & D pin.
+
+The Leaderboard & Payouts page shows money in, paid and left over for each game.
 
 ## Player dashboard
 

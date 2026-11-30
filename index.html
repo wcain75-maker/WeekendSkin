@@ -301,38 +301,98 @@ function teamTotals(round, team){
   for (let h = 0; h < 18; h++){ const th = teamHole(round, team, h); perHole.push(th.total); if (th.total != null){ if (h < 9) out += th.total; else inn += th.total; } if (th.count >= Math.min(3, team.members.length)) holesDone++; }
   return {out, inn, total: out + inn, perHole, holesDone};
 }
+/* ---------- payouts ----------
+   Entry per player = team + skins + pins contributions ($10 + $5 + $5 by default).
+   Team pot  = team $ x players. Under 20 players: all to 1st. 20+: 50/30/20 to 1st/2nd/3rd.
+             Ties on points break on hole 4, then hole 15, then front 9, then back 9.
+   Skins     = individual. Under 20 players one group; 20+ an A+B group and a C+D group.
+             Each group's pot (skins $ x its players) is split evenly across skins won.
+             A skin is the outright most points on a hole within the group; ties win nothing.
+   Pins      = flat value per pin, one winner per par 3 per group. */
+const SPLIT_AT = 20;
+const TIEBREAK_HOLES = [4, 15];
+function payoutRules(round){
+  const p = round.payout || {};
+  const num = (v, d) => (v === undefined || v === null || v === "" || isNaN(Number(v))) ? d : Number(v);
+  return {teamIn: num(p.teamIn, 10), skinsIn: num(p.skinsIn, 5), pinsIn: num(p.pinsIn, 5), pinValue: num(p.pinValue, 5)};
+}
+function fieldOf(round){ return (round.teams || []).flatMap(t => t.members); }
+function skinGroups(round){
+  const field = fieldOf(round);
+  const defs = field.length >= SPLIT_AT
+    ? [{key: "AB", label: "A & B players", tiers: ["A", "B"]}, {key: "CD", label: "C & D players", tiers: ["C", "D"]}]
+    : [{key: "ALL", label: "All players", tiers: TIERS}];
+  return defs.map(g => ({...g, members: field.filter(m => g.tiers.includes(m.tier))}));
+}
 function standings(round){
   const teams = (round.teams || []).map((t, i) => ({t, i, ...teamTotals(round, t)}));
-  // skins: team with outright best hole total wins that hole
-  const skins = [];
-  for (let h = 0; h < 18; h++){
-    let best = -1, who = [];
-    teams.forEach(x => { const v = x.perHole[h]; if (v == null) return; if (v > best){ best = v; who = [x.i]; } else if (v === best) who.push(x.i); });
-    skins.push(who.length === 1 ? {team: who[0], pts: best} : {team: null, pts: best >= 0 ? best : null, tie: who.length});
-  }
-  teams.forEach(x => x.skins = skins.filter(s => s.team === x.i).length);
-  teams.sort((a, b) => b.total - a.total || b.skins - a.skins);
-  // positions with ties; tied teams share (average) the per-player place payouts
-  const pay = round.payout || {};
-  const places = [Number(pay.first) || 0, Number(pay.second) || 0, Number(pay.third) || 0];
+  const key = x => [x.total, ...TIEBREAK_HOLES.map(h => x.perHole[h - 1] ?? -1), x.out, x.inn];
+  const labels = ["points", ...TIEBREAK_HOLES.map(h => `hole ${h}`), "front 9", "back 9"];
+  const cmp = (a, b) => { const ka = key(a), kb = key(b); for (let k = 0; k < ka.length; k++) if (ka[k] !== kb[k]) return kb[k] - ka[k]; return 0; };
+  teams.sort(cmp);
+  const field = fieldOf(round).length;
+  const rules = payoutRules(round);
+  const pot = rules.teamIn * field;
+  const pcts = field >= SPLIT_AT ? [0.5, 0.3, 0.2] : [1];
+  const scored = hasScores(round);
   let i = 0;
   while (i < teams.length){
-    let j = i; while (j + 1 < teams.length && teams[j + 1].total === teams[i].total) j++;
-    let sum = 0; for (let k = i; k <= j; k++) sum += places[k] || 0;
-    for (let k = i; k <= j; k++){ teams[k].pos = i + 1; teams[k].tied = j > i; teams[k].placePay = sum / (j - i + 1); }
+    let j = i; while (j + 1 < teams.length && cmp(teams[i], teams[j + 1]) === 0) j++;
+    let pct = 0; for (let k = i; k <= j; k++) pct += pcts[k] || 0;
+    for (let k = i; k <= j; k++){
+      const x = teams[k];
+      x.pos = i + 1; x.tied = j > i;
+      x.teamPay = scored ? pot * pct / (j - i + 1) : 0;
+      x.perPlayer = x.t.members.length ? x.teamPay / x.t.members.length : 0;
+    }
     i = j + 1;
   }
-  return {teams, skins};
+  // say which tiebreak separated teams level on points
+  teams.forEach((x, k) => {
+    const nb = teams[k + 1]; if (!nb || x.tied || nb.total !== x.total) return;
+    const ka = key(x), kb = key(nb); const at = ka.findIndex((v, n) => v !== kb[n]);
+    if (at > 0) x.tbNote = `Ahead of ${nb.t.name} on ${labels[at]}`;
+  });
+  return {teams, pot, pcts, field};
 }
-// $ won per player in a round: team place + skins won by their team + pins
+function skinsResult(round){
+  const rules = payoutRules(round);
+  return skinGroups(round).map(g => {
+    const holes = [];
+    for (let h = 0; h < 18; h++){
+      let best = -1, who = [];
+      g.members.forEach(m => { const p = playerHolePts(round, m.pid, h); if (p == null) return; if (p > best){ best = p; who = [m.pid]; } else if (p === best) who.push(m.pid); });
+      holes.push(who.length === 1 ? {pid: who[0], pts: best} : {pid: null, pts: best >= 0 ? best : null, tie: who.length});
+    }
+    const pot = rules.skinsIn * g.members.length;
+    const won = holes.filter(x => x.pid).length;
+    return {...g, holes, pot, won, value: won ? pot / won : 0};
+  });
+}
+function pinGroups(round){
+  const par3 = round.par.map((p, i) => p === 3 ? i : -1).filter(i => i >= 0);
+  return {par3, groups: skinGroups(round)};
+}
+// $ won per player in a round
 function roundWinnings(round){
-  const res = {}; const add = (pid, v, k) => { res[pid] ??= {total: 0, place: 0, skins: 0, pins: 0, pinCount: 0}; res[pid][k] += v; res[pid].total += v; };
+  const res = {};
+  const add = (pid, v, k) => { res[pid] ??= {total: 0, team: 0, skins: 0, pins: 0, pinCount: 0, skinCount: 0}; res[pid][k] += v; res[pid].total += v; };
   if (!round.teams?.length) return res;
-  const {teams} = standings(round);
-  const skinVal = Number(round.payout?.skin) || 0, pinVal = Number(round.payout?.pin) || 0;
-  teams.forEach(x => x.t.members.forEach(m => { add(m.pid, x.placePay, "place"); add(m.pid, x.skins * skinVal, "skins"); }));
-  for (const [h, pid] of Object.entries(round.pins || {})) if (pid){ add(pid, pinVal, "pins"); res[pid].pinCount++; }
+  const rules = payoutRules(round);
+  standings(round).teams.forEach(x => x.t.members.forEach(m => { if (x.perPlayer) add(m.pid, x.perPlayer, "team"); }));
+  skinsResult(round).forEach(g => g.holes.forEach(hl => { if (hl.pid){ add(hl.pid, g.value, "skins"); res[hl.pid].skinCount++; } }));
+  for (const [k, pid] of Object.entries(round.pins || {})) if (pid){ add(pid, rules.pinValue, "pins"); res[pid].pinCount++; }
   return res;
+}
+function moneySummary(round){
+  const rules = payoutRules(round), n = fieldOf(round).length, win = Object.values(roundWinnings(round));
+  const sum = k => win.reduce((a, w) => a + w[k], 0);
+  const rows = [
+    {label: "Team game", inn: rules.teamIn * n, out: sum("team")},
+    {label: "Skins", inn: rules.skinsIn * n, out: sum("skins")},
+    {label: "Pins", inn: rules.pinsIn * n, out: sum("pins")},
+  ];
+  return {rows, entry: rules.teamIn + rules.skinsIn + rules.pinsIn, n, inn: rows.reduce((a, r) => a + r.inn, 0), out: rows.reduce((a, r) => a + r.out, 0)};
 }
 
 /* ---------- store: Supabase (Postgres) ---------- */
@@ -359,7 +419,8 @@ function rebuildRound(r){
 }
 function applyRP(row, del){ const r = S.rounds[row.round_id]; if (!r) return; if (del) delete r._rp[row.player_id]; else r._rp[row.player_id] = {...r._rp[row.player_id], ...row}; rebuildRound(r); }
 function applyScore(row, del){ const r = S.rounds[row.round_id]; if (!r) return; const a = r.scores[row.player_id] ||= Array(18).fill(null); a[row.hole - 1] = del ? null : row.strokes; }
-function applyPin(row, del){ const r = S.rounds[row.round_id]; if (!r) return; r.pins[row.hole - 1] = del ? null : row.player_id; }
+// pins are keyed "holeIndex:group", e.g. "2:AB"
+function applyPin(row, del){ const r = S.rounds[row.round_id]; if (!r) return; const k = `${row.hole - 1}:${row.grp || "ALL"}`; if (del) delete r.pins[k]; else r.pins[k] = row.player_id; }
 function applyChange(table, row, del){
   if (table === "players"){ if (del) delete S.players[keyOf(row.player_id)]; else S.players[keyOf(row.player_id)] = toPlayer(row); }
   else if (table === "courses"){ if (!del) S.course = toCourse(row); }
@@ -488,11 +549,11 @@ const store = {
       up.forEach(x => applyScore(x));
     }
     if (patch.pins){
-      for (const [h, pid] of Object.entries(patch.pins)){
-        const hole = Number(h) + 1;
-        if (pid) await run(sb.from("pins").upsert({round_id: id, hole, player_id: pid}));
-        else await run(sb.from("pins").delete().eq("round_id", id).eq("hole", hole));
-        applyPin({round_id: id, hole, player_id: pid}, !pid);
+      for (const [k, pid] of Object.entries(patch.pins)){
+        const [h, grp = "ALL"] = k.split(":"), hole = Number(h) + 1;
+        if (pid) await run(sb.from("pins").upsert({round_id: id, hole, grp, player_id: pid}));
+        else await run(sb.from("pins").delete().eq("round_id", id).eq("hole", hole).eq("grp", grp));
+        applyPin({round_id: id, hole, grp, player_id: pid}, !pid);
       }
     }
     queueChanged();
@@ -736,51 +797,65 @@ function vBoard(){
   const r = curRound();
   if (!r) return emptyNeedRound();
   if (!r.teams?.length) return `<div class="stack"><h1>Leaderboard</h1><div class="empty">${CUP}<b>Teams aren't drawn yet</b>The leaderboard fills in as scores are entered.</div></div>`;
-  const {teams, skins} = standings(r);
-  const win = roundWinnings(r);
-  const pay = r.payout || {};
-  const par3 = r.par.map((p, i) => p === 3 ? i : -1).filter(i => i >= 0);
-  const players = r.signups.slice().sort((a, b) => playerName(a.pid).localeCompare(playerName(b.pid)));
-  const pot = (Number(pay.buyin) || 0) * r.signups.length;
-  const paidOut = Object.values(win).reduce((a, w) => a + w.total, 0);
+  const st = standings(r), skins = skinsResult(r), {par3, groups} = pinGroups(r);
+  const rules = payoutRules(r), win = roundWinnings(r), sum = moneySummary(r);
   const final = r.status === "final";
-  const tw = (x) => { const w = win[x.t.members[0]?.pid]; return x.placePay + x.skins * (Number(pay.skin) || 0); };
+  const split = st.field >= SPLIT_AT;
+  const placeText = split ? `1st ${money(st.pot * .5)} · 2nd ${money(st.pot * .3)} · 3rd ${money(st.pot * .2)}` : `all ${money(st.pot)} to 1st`;
+  const short = pid => { const n = playerName(pid).replace(/\s*\(sample\)$/, ""); const parts = n.split(/\s+/); return parts.length > 1 ? `${parts[0]} ${parts[parts.length - 1][0]}.` : n; };
   return `<div class="stack">
     <div class="row" style="justify-content:space-between;align-items:flex-start">
-      <div><h1>Leaderboard</h1><p class="lede">Teams ranked by total points. A hole's skin goes to the team with the outright best score on it; ties win nothing.</p></div>
+      <div><div class="eyebrow">${esc(r.date)} · ${st.field} players · ${r.teams.length} teams</div><h1>Leaderboard &amp; Payouts</h1>
+      <p class="lede">${money(sum.entry)} entry each. Team pot ${money(st.pot)}: ${placeText}. ${split ? "Skins and pins run as two games: A &amp; B players, and C &amp; D players." : "Skins and pins run as one game for everyone."}</p></div>
       <button class="${final ? "" : "primary"}" data-act="finalize">${final ? "Reopen round" : "Close round"}</button>
     </div>
-    <div class="board stripes">
-      <div class="boardtitle"><b>Leaders</b><span>${esc(r.courseName)} · ${esc(r.date)}</span></div>
-      <div class="scroll"><table>
-      <thead><tr><th>Pos</th><th>Team</th><th class="r">Out</th><th class="r">In</th><th class="r">Points</th><th class="r">Skins</th><th class="r">Thru</th><th class="r">$ / player</th></tr></thead>
-      <tbody>${teams.map(x => `<tr><td><span class="tile pos num">${x.tied ? "T" : ""}${x.pos}</span></td>
-        <td><div class="tname">${esc(x.t.name)}</div><div class="members">${x.t.members.map(m => `<span class="tier ${m.tier}">${m.tier}</span>${esc(playerName(m.pid))}`).join(" &nbsp; ")}</div></td>
-        <td class="r"><span class="tile sm num">${x.out}</span></td><td class="r"><span class="tile sm num">${x.inn}</span></td><td class="r"><span class="tile num${x.pos === 1 && x.total ? " lead" : ""}">${x.total}</span></td><td class="r"><span class="tile sm num">${x.skins}</span></td><td class="r num muted">${x.holesDone === 18 ? "F" : x.holesDone}</td><td class="r num"><b>${tw(x) ? money(tw(x)) : "–"}</b></td></tr>`).join("")}</tbody>
-    </table></div></div>
 
-    <div class="panel"><h2>Skins by hole</h2>
-      <div class="holes">${skins.map((s, h) => `<div class="hole ${s.team != null ? "won" : ""}"><span class="hn">${h + 1} · PAR ${r.par[h]}</span><b class="num">${s.pts ?? "–"}</b><div class="w">${s.team != null ? esc(r.teams[s.team].name) : s.tie ? `Tie ×${s.tie}` : "–"}</div></div>`).join("")}</div>
+    <div class="kpis">
+      <div class="kpi"><div class="k">Collected</div><div class="v num">${money(sum.inn)}</div></div>
+      ${sum.rows.map(x => `<div class="kpi"><div class="k">${x.label}</div><div class="v num">${money(x.out)}</div><div class="small muted num">of ${money(x.inn)} pot</div></div>`).join("")}
+      <div class="kpi"><div class="k">Left over</div><div class="v num">${money(sum.inn - sum.out)}</div></div>
     </div>
 
+    <div class="board stripes">
+      <div class="boardtitle"><b>Leaders</b><span>Team game · ${esc(r.courseName)}</span></div>
+      <div class="scroll"><table>
+      <thead><tr><th>Pos</th><th>Team</th><th class="r">Out</th><th class="r">In</th><th class="r">Points</th><th class="r">Thru</th><th class="r">Team wins</th><th class="r">Each player</th></tr></thead>
+      <tbody>${st.teams.map(x => `<tr><td><span class="tile pos num">${x.tied ? "T" : ""}${x.pos}</span></td>
+        <td><div class="tname">${esc(x.t.name)}</div><div class="members">${x.t.members.map(m => `<span class="tier ${m.tier}">${m.tier}</span>${esc(playerName(m.pid))}`).join(" &nbsp; ")}</div>${x.tbNote ? `<div class="members" style="color:var(--gold-soft)">${esc(x.tbNote)}</div>` : ""}</td>
+        <td class="r"><span class="tile sm num">${x.out}</span></td><td class="r"><span class="tile sm num">${x.inn}</span></td><td class="r"><span class="tile num${x.pos === 1 && x.total ? " lead" : ""}">${x.total}</span></td><td class="r num muted">${x.holesDone === 18 ? "F" : x.holesDone}</td>
+        <td class="r num">${x.teamPay ? money(x.teamPay) : "–"}</td><td class="r num"><b>${x.perPlayer ? money(x.perPlayer) : "–"}</b></td></tr>`).join("")}</tbody>
+    </table></div>
+    <p class="small" style="margin:6px 12px 10px;color:var(--board-muted)">Ties on points are broken by team points on hole ${TIEBREAK_HOLES.join(", then hole ")}, then the front 9, then the back 9.</p></div>
+
+    ${skins.map(g => `<div class="panel"><div class="row" style="justify-content:space-between;align-items:baseline;margin-bottom:12px"><h2 style="margin:0">Skins · ${esc(g.label)}</h2>
+        <span class="small num">${g.members.length} players · pot <b>${money(g.pot)}</b> · ${g.won} skin${g.won === 1 ? "" : "s"} won · <b>${g.won ? money(g.value) : "–"}</b> per skin</span></div>
+      <div class="holes">${g.holes.map((s, h) => `<div class="hole ${s.pid ? "won" : ""}"><span class="hn">${h + 1} · PAR ${r.par[h]}</span><b class="num">${s.pts ?? "–"}</b><div class="w" title="${s.pid ? esc(playerName(s.pid)) : ""}">${s.pid ? esc(short(s.pid)) : s.tie ? `Tie ×${s.tie}` : "–"}</div></div>`).join("")}</div>
+      <p class="small muted" style="margin:10px 0 0">Big number = the best points on the hole in this group. An outright best wins the skin; a tie wins nothing.</p>
+    </div>`).join("")}
+
     <div class="grid2">
-      <div class="panel"><h2>Payout settings</h2>
-        <p class="small muted" style="margin:0 0 10px">Amounts are per player. Tied teams split the places they cover.</p>
-        <div class="row">
-          ${[["buyin","Buy-in"],["first","1st place"],["second","2nd place"],["third","3rd place"],["skin","Per skin"],["pin","Per pin"]].map(([k, l]) => `<label class="f" for="pay-${k}">${l}<input type="number" min="0" step="1" id="pay-${k}" data-pay="${k}" value="${pay[k] ?? ""}" placeholder="0" style="width:96px"></label>`).join("")}
-        </div>
-        <p class="small num" style="margin:12px 0 0">Pot <b>${money(pot)}</b> · paid out <b>${money(paidOut)}</b> · ${pot - paidOut >= 0 ? "left" : "over"} <b>${money(Math.abs(pot - paidOut))}</b></p>
-      </div>
       <div class="panel"><h2>Closest to the pin</h2>
-        ${par3.length ? `<div class="stack" style="gap:8px">${par3.map(h => `<label class="f" for="pin-${h}" style="flex-direction:row;align-items:center;gap:10px"><span style="width:70px">Hole ${h + 1}</span>
-          <select id="pin-${h}" data-pin="${h}" style="flex:1"><option value="">No winner yet</option>${players.map(s => `<option value="${esc(s.pid)}"${r.pins?.[h] === s.pid ? " selected" : ""}>${esc(playerName(s.pid))} (${esc(s.pid)})</option>`).join("")}</select></label>`).join("")}</div>`
+        <p class="small muted" style="margin:0 0 10px">${money(rules.pinValue)} per pin${split ? ", one winner from A &amp; B and one from C &amp; D on each par 3" : ""}.</p>
+        ${par3.length ? `<div class="stack" style="gap:10px">${par3.map(h => `<div><div class="f" style="margin-bottom:4px"><span class="f">Hole ${h + 1}</span></div>
+          ${groups.map(g => { const k = `${h}:${g.key}`; return `<label class="f" for="pin-${h}-${g.key}" style="flex-direction:row;align-items:center;gap:10px;margin-bottom:6px">${split ? `<span style="width:56px">${g.key === "AB" ? "A &amp; B" : "C &amp; D"}</span>` : ""}
+            <select id="pin-${h}-${g.key}" data-pin="${k}" style="flex:1"><option value="">No winner yet</option>${g.members.slice().sort((a, b) => playerName(a.pid).localeCompare(playerName(b.pid))).map(m => `<option value="${esc(m.pid)}"${r.pins?.[k] === m.pid ? " selected" : ""}>${esc(playerName(m.pid))} (${m.tier})</option>`).join("")}</select></label>`; }).join("")}</div>`).join("")}</div>`
           : `<p class="muted">This course has no par 3s.</p>`}
+      </div>
+      <div class="panel"><h2>Payout settings</h2>
+        <p class="small muted" style="margin:0 0 10px">What each player puts into each game. Entry is currently <b>${money(sum.entry)}</b>.</p>
+        <div class="row">
+          ${[["teamIn","Team game"],["skinsIn","Skins"],["pinsIn","Pins"],["pinValue","Paid per pin"]].map(([k, l]) => `<label class="f" for="pay-${k}">${l}<input type="number" min="0" step="1" id="pay-${k}" data-pay="${k}" value="${rules[k]}" style="width:96px"></label>`).join("")}
+        </div>
+        <table style="margin-top:14px"><thead><tr><th>Game</th><th class="r">In</th><th class="r">Paid</th><th class="r">Left</th></tr></thead>
+          <tbody>${sum.rows.map(x => `<tr><td>${x.label}</td><td class="r num">${money(x.inn)}</td><td class="r num">${money(x.out)}</td><td class="r num">${money(x.inn - x.out)}</td></tr>`).join("")}
+          <tr><td><b>Total</b></td><td class="r num"><b>${money(sum.inn)}</b></td><td class="r num"><b>${money(sum.out)}</b></td><td class="r num"><b>${money(sum.inn - sum.out)}</b></td></tr></tbody></table>
       </div>
     </div>
 
     <div class="panel" style="padding:0"><div class="row" style="padding:12px 14px"><h2>Player winnings this round</h2></div><div class="scroll"><table>
-      <thead><tr><th>Player</th><th>Team</th><th class="r">Place</th><th class="r">Skins</th><th class="r">Pins</th><th class="r">Total</th></tr></thead>
-      <tbody>${Object.entries(win).filter(([, w]) => w.total).sort((a, b) => b[1].total - a[1].total).map(([pid, w]) => `<tr><td>${esc(playerName(pid))} <span class="muted small num">${esc(pid)}</span></td><td>${esc(teamOf(r, pid)?.name || "")}</td><td class="r num">${w.place ? money(w.place) : "–"}</td><td class="r num">${w.skins ? money(w.skins) : "–"}</td><td class="r num">${w.pins ? money(w.pins) : "–"}</td><td class="r num"><b>${money(w.total)}</b></td></tr>`).join("") || `<tr><td colspan="6" class="muted">Set payout amounts above to see who's in the money.</td></tr>`}</tbody>
+      <thead><tr><th>Player</th><th>Team</th><th class="r">Team game</th><th class="r">Skins</th><th class="r">Pins</th><th class="r">Total</th></tr></thead>
+      <tbody>${Object.entries(win).filter(([, w]) => w.total).sort((a, b) => b[1].total - a[1].total).map(([pid, w]) => `<tr><td>${esc(playerName(pid))} <span class="muted small num">${esc(pid)}</span></td><td>${esc(teamOf(r, pid)?.name || "")}</td>
+        <td class="r num">${w.team ? money(w.team) : "–"}</td><td class="r num">${w.skins ? `${money(w.skins)} <span class="muted small">(${w.skinCount})</span>` : "–"}</td><td class="r num">${w.pins ? `${money(w.pins)} <span class="muted small">(${w.pinCount})</span>` : "–"}</td><td class="r num"><b>${money(w.total)}</b></td></tr>`).join("") || `<tr><td colspan="6" class="muted">Winnings appear here as scores and pins are entered.</td></tr>`}</tbody>
     </table></div></div>
   </div>`;
 }
@@ -1027,7 +1102,7 @@ document.addEventListener("submit", async e => {
   try {
     if (f.id === "newRoundForm"){
       const c = course();
-      const nr = {id: crypto.randomUUID(), date: $("#nrDate").value, courseName: $("#nrCourse").value.trim() || c.name, par: c.par.slice(), si: c.si.slice(), expected: V.newCount, net: false, status: "signup", signups: [], teams: [], scores: {}, pins: {}, payout: {buyin: 0, first: 0, second: 0, third: 0, skin: 0, pin: 0}, createdAt: Date.now()};
+      const nr = {id: crypto.randomUUID(), date: $("#nrDate").value, courseName: $("#nrCourse").value.trim() || c.name, par: c.par.slice(), si: c.si.slice(), expected: V.newCount, net: false, status: "signup", signups: [], teams: [], scores: {}, pins: {}, payout: {teamIn: 10, skinsIn: 5, pinsIn: 5, pinValue: 5}, createdAt: Date.now()};
       await store.saveRound(nr); V.roundId = nr.id; lsSet("skins-round", nr.id); V.pendingNew = null; toast("Sign-up is open"); changed();
       setTimeout(() => $("#suId")?.focus(), 50);
     } else if (f.id === "signupForm"){
