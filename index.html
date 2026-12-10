@@ -159,6 +159,8 @@ tr.click{cursor:pointer} tr.click:hover td{background:var(--surface-2)}
 .teamtabs button[aria-pressed="true"]{background:var(--green);border-color:var(--green);color:var(--green-ink)}
 .teamtabs button .done{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-left:6px;vertical-align:2px}
 .teamtabs button[aria-pressed="true"] .done{background:var(--gold)}
+.teamlist{display:flex;flex-direction:column;gap:14px;max-height:calc(100vh - 220px);min-height:320px;overflow-y:auto;overscroll-behavior:contain;padding-right:4px;scroll-padding-top:4px}
+.teamlist .teamcard{flex:none}
 .cardhead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 16px;border-bottom:1px solid var(--line)}
 .cardhead .tn{font-family:var(--serif);font-size:26px;line-height:1}
 /* leaderboard board */
@@ -624,7 +626,7 @@ function changed(){
   if (route() === "scores" && $("#scoreCard") && lastSig === scoreSig()){ patchScorecard(); return; }
   render();
 }
-function scoreSig(){ const r = curRound(); return r ? r.id + "|" + V.team + "|" + JSON.stringify(r.teams?.[V.team]?.members?.map(m => m.pid)) + "|" + r.net : ""; }
+function scoreSig(){ const r = curRound(); return r ? r.id + "|" + JSON.stringify(r.teams?.map(t => t.members.map(m => m.pid))) + "|" + r.net : ""; }
 
 function render(){
   const r = route();
@@ -747,8 +749,6 @@ function vScores(){
   const r = curRound();
   if (!r) return emptyNeedRound();
   if (!r.teams?.length) return `<div class="stack"><h1>Scorecard</h1><div class="empty">${CUP}<b>Teams aren't drawn yet</b>Draw teams on the Sign-up &amp; Teams tab, then enter scores here.</div></div>`;
-  if (V.team >= r.teams.length) V.team = 0;
-  const t = r.teams[V.team];
   const allDemo = r.signups.every(s => S.players[keyOf(s.pid)]?.demo);
   const head = (a, b) => { let h = ""; for (let i = a; i < b; i++) h += `<th>${i + 1}</th>`; return h; };
   const meta = (fn, a, b) => { let h = ""; for (let i = a; i < b; i++) h += `<td>${fn(i)}</td>`; return h; };
@@ -759,6 +759,21 @@ function vScores(){
     cells += cellsFor(0, 9) + `<td class="tot" id="out-${esc(m.pid)}"></td>` + cellsFor(9, 18) + `<td class="tot" id="in-${esc(m.pid)}"></td><td class="tot" id="gr-${esc(m.pid)}"></td><td class="tot" id="pp-${esc(m.pid)}"></td>`;
     return `<tr><td><div style="display:flex;gap:8px;align-items:center"><span class="tier ${m.tier}">${m.tier}</span><span><b>${esc(playerName(m.pid))}</b><br><span class="small muted num">ID ${esc(m.pid)} · hcp ${m.hcp}${r.net ? " · " + Math.round(m.hcp) + " strokes" : ""}</span></span></div></td>${cells}</tr>`;
   };
+  const teamCard = (t, ti) => `
+    <section class="panel teamcard" id="team-${ti}" style="padding:0" aria-label="${esc(t.name)}">
+      <div class="cardhead"><span class="tn">${esc(t.name)}</span><span class="pill num" id="tp-${ti}"></span></div>
+      <div class="scroll">
+        <table class="card">
+          <thead><tr><th>Hole</th>${head(0, 9)}<th class="tot">Out</th>${head(9, 18)}<th class="tot">In</th><th class="tot">Tot</th><th class="tot">Pts</th></tr></thead>
+          <tbody>
+            <tr class="meta par"><td>Par</td>${meta(i => r.par[i], 0, 9)}<td class="tot">${parSum(0, 9)}</td>${meta(i => r.par[i], 9, 18)}<td class="tot">${parSum(9, 18)}</td><td class="tot">${parSum(0, 18)}</td><td class="tot"></td></tr>
+            <tr class="meta"><td>Stroke index</td>${meta(i => r.si[i], 0, 9)}<td class="tot"></td>${meta(i => r.si[i], 9, 18)}<td class="tot"></td><td class="tot"></td><td class="tot"></td></tr>
+            ${t.members.map(rowFor).join("")}
+            <tr class="teamrow"><td>Team · best 3</td>${meta(i => `<span id="th-${ti}-${i}"></span>`, 0, 9)}<td class="tot" id="th-${ti}-out"></td>${meta(i => `<span id="th-${ti}-${i}"></span>`, 9, 18)}<td class="tot" id="th-${ti}-in"></td><td class="tot"></td><td class="tot" id="th-${ti}-tot"></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>`;
   return `<div class="stack">
     <div class="row" style="justify-content:space-between;align-items:flex-start">
       <div><h1>Scorecard</h1><p class="lede">Enter gross strokes. Each hole scores 1 point for bogey, 2 par, 3 birdie, 4 eagle, 5 albatross; the team counts its best 3.${r.net ? " Net scoring is on: handicap strokes come off by stroke index." : ""}</p></div>
@@ -767,60 +782,53 @@ function vScores(){
         ${allDemo ? `<button data-act="fakescores">Fill sample scores</button>` : ""}
       </div>
     </div>
-    <div class="teamtabs" role="group" aria-label="Team">${r.teams.map((x, i) => `<button aria-pressed="${i === V.team}" data-act="team" data-i="${i}">${esc(x.name.replace("Team ", "T"))}${teamTotals(r, x).holesDone === 18 ? `<span class="done" title="All 18 holes entered"></span>` : ""}</button>`).join("")}</div>
-    <div class="panel" style="padding:0">
-      <div class="cardhead"><span class="tn">${esc(t.name)}</span><span class="pill num" id="teamTotalPill"></span></div>
-      <div class="scroll">
-        <table class="card" id="scoreCard">
-          <thead><tr><th>Hole</th>${head(0, 9)}<th class="tot">Out</th>${head(9, 18)}<th class="tot">In</th><th class="tot">Tot</th><th class="tot">Pts</th></tr></thead>
-          <tbody>
-            <tr class="meta par"><td>Par</td>${meta(i => r.par[i], 0, 9)}<td class="tot">${parSum(0, 9)}</td>${meta(i => r.par[i], 9, 18)}<td class="tot">${parSum(9, 18)}</td><td class="tot">${parSum(0, 18)}</td><td class="tot"></td></tr>
-            <tr class="meta"><td>Stroke index</td>${meta(i => r.si[i], 0, 9)}<td class="tot"></td>${meta(i => r.si[i], 9, 18)}<td class="tot"></td><td class="tot"></td><td class="tot"></td></tr>
-            ${t.members.map(rowFor).join("")}
-            <tr class="teamrow"><td>Team · best 3</td>${meta(i => `<span id="th-${i}"></span>`, 0, 9)}<td class="tot" id="th-out"></td>${meta(i => `<span id="th-${i}"></span>`, 9, 18)}<td class="tot" id="th-in"></td><td class="tot"></td><td class="tot" id="th-tot"></td></tr>
-          </tbody>
-        </table>
-      </div>
-      <div class="legend" style="padding:10px 14px">
-        <span><span class="sw" style="border-color:var(--birdie);border-radius:50%"></span>Birdie</span>
-        <span><span class="sw" style="border-color:var(--birdie);border-radius:50%;box-shadow:0 0 0 2px var(--surface),0 0 0 3px var(--birdie)"></span>Eagle or better</span>
-        <span><span class="sw" style="border-color:var(--bogey)"></span>Bogey</span>
-        <span><span class="sw" style="border-color:var(--bogey);box-shadow:0 0 0 2px var(--surface),0 0 0 3px var(--bogey)"></span>Double+</span>
-        <span>Small number = points; <b style="color:var(--green)">green</b> = counted in the team's best 3.</span>
-      </div>
+    <div class="teamtabs" role="group" aria-label="Jump to team">${r.teams.map((x, i) => `<button data-act="team" data-i="${i}">${esc(x.name.replace("Team ", "T"))}<span class="done" id="td-${i}" title="All 18 holes entered" hidden></span></button>`).join("")}</div>
+    <div class="teamlist" id="scoreCard">${r.teams.map(teamCard).join("")}</div>
+    <div class="legend">
+      <span><span class="sw" style="border-color:var(--birdie);border-radius:50%"></span>Birdie</span>
+      <span><span class="sw" style="border-color:var(--birdie);border-radius:50%;box-shadow:0 0 0 2px var(--surface),0 0 0 3px var(--birdie)"></span>Eagle or better</span>
+      <span><span class="sw" style="border-color:var(--bogey)"></span>Bogey</span>
+      <span><span class="sw" style="border-color:var(--bogey);box-shadow:0 0 0 2px var(--surface),0 0 0 3px var(--bogey)"></span>Double+</span>
+      <span>Small number = points; <b style="color:var(--green)">green</b> = counted in the team's best 3.</span>
     </div>
   </div>`;
 }
 function patchScorecard(){
   const r = curRound(); if (!r?.teams?.length) return;
-  const t = r.teams[V.team]; if (!t) return;
-  const holeTeam = [];
-  for (let h = 0; h < 18; h++) holeTeam.push(teamHole(r, t, h));
-  for (const m of t.members){
-    let out = 0, inn = 0, pts = 0, n = 0;
-    for (let h = 0; h < 18; h++){
-      const s = r.scores?.[m.pid]?.[h] || null;
-      const inp = document.getElementById(`sc-${m.pid}-${h}`);
-      if (!inp) continue;
-      if (document.activeElement !== inp && !inp.dataset.dirty) inp.value = s || "";
-      const diff = s ? s - r.par[h] : null;
-      inp.className = diff == null ? "" : diff <= -2 ? "s-eagle" : diff === -1 ? "s-birdie" : diff === 1 ? "s-bogey" : diff >= 2 ? "s-double" : "";
-      const p = playerHolePts(r, m.pid, h);
-      const pe = document.getElementById(`pt-${m.pid}-${h}`);
-      pe.textContent = p == null ? "" : p; pe.className = "p" + (holeTeam[h].used.has(m.pid) ? " used" : "");
-      if (s){ if (h < 9) out += s; else inn += s; n++; }
-      if (p != null) pts += p;
+  const st = standings(r).teams;
+  r.teams.forEach((t, ti) => {
+    if (!document.getElementById("tp-" + ti)) return;
+    const holeTeam = [];
+    for (let h = 0; h < 18; h++) holeTeam.push(teamHole(r, t, h));
+    for (const m of t.members){
+      let out = 0, inn = 0, pts = 0, n = 0;
+      for (let h = 0; h < 18; h++){
+        const s = r.scores?.[m.pid]?.[h] || null;
+        const inp = document.getElementById(`sc-${m.pid}-${h}`);
+        if (!inp) continue;
+        if (document.activeElement !== inp && !inp.dataset.dirty) inp.value = s || "";
+        const diff = s ? s - r.par[h] : null;
+        inp.className = diff == null ? "" : diff <= -2 ? "s-eagle" : diff === -1 ? "s-birdie" : diff === 1 ? "s-bogey" : diff >= 2 ? "s-double" : "";
+        const p = playerHolePts(r, m.pid, h);
+        const pe = document.getElementById(`pt-${m.pid}-${h}`);
+        pe.textContent = p == null ? "" : p; pe.className = "p" + (holeTeam[h].used.has(m.pid) ? " used" : "");
+        if (s){ if (h < 9) out += s; else inn += s; n++; }
+        if (p != null) pts += p;
+      }
+      document.getElementById(`out-${m.pid}`).textContent = out || "";
+      document.getElementById(`in-${m.pid}`).textContent = inn || "";
+      document.getElementById(`gr-${m.pid}`).textContent = n ? out + inn : "";
+      document.getElementById(`pp-${m.pid}`).textContent = n ? pts : "";
     }
-    document.getElementById(`out-${m.pid}`).textContent = out || "";
-    document.getElementById(`in-${m.pid}`).textContent = inn || "";
-    document.getElementById(`gr-${m.pid}`).textContent = n ? out + inn : "";
-    document.getElementById(`pp-${m.pid}`).textContent = n ? pts : "";
-  }
-  const tt = teamTotals(r, t);
-  for (let h = 0; h < 18; h++) document.getElementById("th-" + h).textContent = holeTeam[h].total ?? "";
-  $("#th-out").textContent = tt.out || ""; $("#th-in").textContent = tt.inn || ""; $("#th-tot").textContent = tt.total || "";
-  const st = standings(r).teams; const me = st.find(x => x.i === V.team);
-  $("#teamTotalPill").textContent = `${tt.total} pts · ${tt.holesDone}/18 holes · ${ordinal(me.pos)}${me.tied ? " (tied)" : ""} of ${st.length}`;
+    const tt = teamTotals(r, t);
+    for (let h = 0; h < 18; h++) document.getElementById(`th-${ti}-${h}`).textContent = holeTeam[h].total ?? "";
+    document.getElementById(`th-${ti}-out`).textContent = tt.out || "";
+    document.getElementById(`th-${ti}-in`).textContent = tt.inn || "";
+    document.getElementById(`th-${ti}-tot`).textContent = tt.total || "";
+    const me = st.find(x => x.i === ti);
+    document.getElementById("tp-" + ti).textContent = `${tt.total} pts · ${tt.holesDone}/18 holes · ${ordinal(me.pos)}${me.tied ? " (tied)" : ""} of ${st.length}`;
+    const done = document.getElementById("td-" + ti); if (done) done.hidden = tt.holesDone !== 18;
+  });
 }
 const ordinal = n => n + (["th","st","nd","rd"][(n % 100 - 20) % 10] || ["th","st","nd","rd"][n % 100] || "th");
 
@@ -1155,7 +1163,7 @@ document.addEventListener("click", async e => {
       else if (r){ await store.patchRound(r.id, {expected: n}); toast(`Set for ${n} players · ${n / 4} teams`); }
     }
     else if (act === "cancelnew"){ V.pendingNew = null; render(); }
-    else if (act === "team"){ V.team = +b.dataset.i; render(); patchScorecard(); }
+    else if (act === "team"){ const el = document.getElementById("team-" + b.dataset.i); if (el){ el.scrollIntoView({behavior: "smooth", block: "start"}); el.querySelector(".cell input")?.focus({preventScroll: true}); } }
     else if (act === "finalize" && r){ await store.patchRound(r.id, {status: r.status === "final" ? "teams" : "final"}); toast(r.status === "final" ? "Round reopened" : "Round closed"); }
     else if (act === "closeplayer"){ V.statPlayer = null; render(); }
     else if (act === "demo"){ await store.savePlayers(demoPlayers()); toast("60 sample players added"); }
