@@ -144,6 +144,13 @@ tr.click{cursor:pointer} tr.click:hover td{background:var(--surface-2)}
 .cell input{width:38px;height:36px;text-align:center;padding:0;font-family:var(--display);font-size:20px;font-weight:600;border-radius:4px;background:transparent;border-color:transparent;border-width:1.5px}
 .cell input:hover{border-color:var(--line)}
 .cell input:focus{background:var(--surface-2);border-color:var(--fairway)}
+.cell .drawsc{display:grid;place-items:center;width:38px;height:36px;font-family:var(--display);font-size:20px;font-weight:600;font-style:italic;color:var(--muted);border:1.5px dashed transparent;border-radius:4px}
+.cell .drawsc.s-birdie,.cell .drawsc.s-eagle{border-style:solid;border-color:var(--birdie);border-radius:50%;color:var(--birdie)}
+.cell .drawsc.s-eagle{box-shadow:0 0 0 2px var(--surface),0 0 0 3.5px var(--birdie)}
+.cell .drawsc.s-bogey,.cell .drawsc.s-double{border-style:solid;border-color:var(--bogey);color:var(--bogey);border-radius:2px}
+.cell .drawsc.s-double{box-shadow:0 0 0 2px var(--surface),0 0 0 3.5px var(--bogey)}
+tr.drawrow td{background:repeating-linear-gradient(135deg,transparent 0 8px,rgba(127,127,127,.06) 8px 16px)}
+.tier.draw{background:var(--surface-2);color:var(--muted);border:1px dashed var(--line);box-shadow:none}
 .cell input.s-birdie{border-color:var(--birdie);border-radius:50%;color:var(--birdie)}
 .cell input.s-eagle{border-color:var(--birdie);border-radius:50%;box-shadow:0 0 0 2px var(--surface),0 0 0 3.5px var(--birdie);color:var(--birdie)}
 .cell input.s-bogey{border-color:var(--bogey);color:var(--bogey);border-radius:2px}
@@ -294,10 +301,36 @@ function playerHolePts(round, pid, h){
 }
 function memberOf(round, pid){ for (const t of round.teams || []) for (const m of t.members) if (m.pid === pid) return m; return (round.signups || []).find(s => s.pid === pid); }
 // Team score per hole: best 3 player points.
+/* ---------- Draw ----------
+   A team with fewer than 4 players gets a "Draw" for each open spot. The Draw's
+   score on a hole is the average of the D players' scores on that hole, rounded
+   to the nearest stroke (C players if there are no D players). It only counts
+   toward the team's best 3: it wins no skins, pins or money. */
+const DRAW = "draw";
+const drawCount = team => Math.max(0, 4 - team.members.length);
+function drawPool(round){
+  const field = fieldOf(round);
+  for (const t of ["D", "C", "B", "A"]){ const p = field.filter(m => m.tier === t); if (p.length) return p; }
+  return [];
+}
+function drawScore(round, h){
+  const s = drawPool(round).map(m => round.scores?.[m.pid]?.[h]).filter(Boolean);
+  return s.length ? Math.round(s.reduce((a, b) => a + b, 0) / s.length) : null;
+}
+function drawHcp(round){ const p = drawPool(round); return p.length ? p.reduce((a, m) => a + (+m.hcp || 0), 0) / p.length : 0; }
+function drawHolePts(round, h){
+  const s = drawScore(round, h); if (!s) return null;
+  const adj = round.net ? strokesOn(drawHcp(round), round.si[h]) : 0;
+  return pointsFor(s - adj - round.par[h]);
+}
 function teamHole(round, team, h){
-  const list = team.members.map(m => ({pid: m.pid, p: playerHolePts(round, m.pid, h)})).filter(x => x.p != null).sort((a, b) => b.p - a.p);
+  const real = team.members.map(m => ({pid: m.pid, p: playerHolePts(round, m.pid, h)})).filter(x => x.p != null);
+  const dn = drawCount(team), dp = dn ? drawHolePts(round, h) : null;
+  const draws = dp == null ? [] : Array.from({length: dn}, (_, k) => ({pid: DRAW + k, p: dp}));
+  // real players win ties with the Draw for the "counted" marker
+  const list = [...real, ...draws].sort((a, b) => b.p - a.p || a.pid.startsWith(DRAW) - b.pid.startsWith(DRAW));
   const used = new Set(list.slice(0, 3).map(x => x.pid));
-  return {total: list.length ? list.slice(0, 3).reduce((a, x) => a + x.p, 0) : null, used, count: list.length};
+  return {total: list.length ? list.slice(0, 3).reduce((a, x) => a + x.p, 0) : null, used, count: real.length};
 }
 function teamTotals(round, team){
   let out = 0, inn = 0, holesDone = 0; const perHole = [];
@@ -718,7 +751,7 @@ function vSignup(){
         </div>
       </div>
       ${r.teams?.length ? `<div class="teams">${r.teams.map((t, i) => `<div class="team"><header class="stripes"><span class="tn">${esc(t.name)}</span><span class="small num">${t.members.reduce((a, m) => a + (+m.hcp || 0), 0).toFixed(1)} total hcp</span></header>
-        <ol>${t.members.map(m => `<li><span class="tier ${m.tier}">${m.tier}</span><span class="nm">${esc(playerName(m.pid))}</span><span class="num muted">${m.hcp}</span></li>`).join("")}</ol></div>`).join("")}</div>`
+        <ol>${t.members.map(m => `<li><span class="tier ${m.tier}">${m.tier}</span><span class="nm">${esc(playerName(m.pid))}</span><span class="num muted">${m.hcp}</span></li>`).join("")}${Array.from({length: drawCount(t)}, () => `<li><span class="tier draw">–</span><span class="nm">Draw</span><span class="small muted">avg of D</span></li>`).join("")}</ol></div>`).join("")}</div>`
         : `<div class="empty">${CUP}<b>Teams not drawn</b>Each team gets one random player from each handicap group.</div>`}
     </div>
     ${newRound}
@@ -759,6 +792,10 @@ function vScores(){
     cells += cellsFor(0, 9) + `<td class="tot" id="out-${esc(m.pid)}"></td>` + cellsFor(9, 18) + `<td class="tot" id="in-${esc(m.pid)}"></td><td class="tot" id="gr-${esc(m.pid)}"></td><td class="tot" id="pp-${esc(m.pid)}"></td>`;
     return `<tr><td><div style="display:flex;gap:8px;align-items:center"><span class="tier ${m.tier}">${m.tier}</span><span><b>${esc(playerName(m.pid))}</b><br><span class="small muted num">ID ${esc(m.pid)} · hcp ${m.hcp}${r.net ? " · " + Math.round(m.hcp) + " strokes" : ""}</span></span></div></td>${cells}</tr>`;
   };
+  const drawRow = (ti, k) => {
+    const cellsFor = (a, b) => { let h = ""; for (let i = a; i < b; i++) h += `<td><div class="cell"><span class="drawsc" id="ds-${ti}-${k}-${i}"></span><span class="p" id="dp-${ti}-${k}-${i}"></span></div></td>`; return h; };
+    return `<tr class="drawrow"><td><div style="display:flex;gap:8px;align-items:center"><span class="tier draw">–</span><span><b>Draw</b><br><span class="small muted">Average of D players</span></span></div></td>${cellsFor(0, 9)}<td class="tot" id="dout-${ti}-${k}"></td>${cellsFor(9, 18)}<td class="tot" id="din-${ti}-${k}"></td><td class="tot" id="dgr-${ti}-${k}"></td><td class="tot" id="dpp-${ti}-${k}"></td></tr>`;
+  };
   const teamCard = (t, ti) => `
     <section class="panel teamcard" id="team-${ti}" style="padding:0" aria-label="${esc(t.name)}">
       <div class="cardhead"><span class="tn">${esc(t.name)}</span><span class="pill num" id="tp-${ti}"></span></div>
@@ -768,7 +805,7 @@ function vScores(){
           <tbody>
             <tr class="meta par"><td>Par</td>${meta(i => r.par[i], 0, 9)}<td class="tot">${parSum(0, 9)}</td>${meta(i => r.par[i], 9, 18)}<td class="tot">${parSum(9, 18)}</td><td class="tot">${parSum(0, 18)}</td><td class="tot"></td></tr>
             <tr class="meta"><td>Stroke index</td>${meta(i => r.si[i], 0, 9)}<td class="tot"></td>${meta(i => r.si[i], 9, 18)}<td class="tot"></td><td class="tot"></td><td class="tot"></td></tr>
-            ${t.members.map(rowFor).join("")}
+            ${t.members.map(rowFor).join("")}${Array.from({length: drawCount(t)}, (_, k) => drawRow(ti, k)).join("")}
             <tr class="teamrow"><td>Team · best 3</td>${meta(i => `<span id="th-${ti}-${i}"></span>`, 0, 9)}<td class="tot" id="th-${ti}-out"></td>${meta(i => `<span id="th-${ti}-${i}"></span>`, 9, 18)}<td class="tot" id="th-${ti}-in"></td><td class="tot"></td><td class="tot" id="th-${ti}-tot"></td></tr>
           </tbody>
         </table>
@@ -820,6 +857,23 @@ function patchScorecard(){
       document.getElementById(`gr-${m.pid}`).textContent = n ? out + inn : "";
       document.getElementById(`pp-${m.pid}`).textContent = n ? pts : "";
     }
+    for (let k = 0; k < drawCount(t); k++){
+      let out = 0, inn = 0, pts = 0, n = 0;
+      for (let h = 0; h < 18; h++){
+        const s = drawScore(r, h), p = drawHolePts(r, h);
+        const se = document.getElementById(`ds-${ti}-${k}-${h}`); if (!se) continue;
+        const diff = s ? s - r.par[h] : null;
+        se.textContent = s || ""; se.className = "drawsc" + (diff == null ? "" : diff <= -2 ? " s-eagle" : diff === -1 ? " s-birdie" : diff === 1 ? " s-bogey" : diff >= 2 ? " s-double" : "");
+        const pe = document.getElementById(`dp-${ti}-${k}-${h}`);
+        pe.textContent = p == null ? "" : p; pe.className = "p" + (holeTeam[h].used.has(DRAW + k) ? " used" : "");
+        if (s){ if (h < 9) out += s; else inn += s; n++; }
+        if (p != null) pts += p;
+      }
+      document.getElementById(`dout-${ti}-${k}`).textContent = out || "";
+      document.getElementById(`din-${ti}-${k}`).textContent = inn || "";
+      document.getElementById(`dgr-${ti}-${k}`).textContent = n ? out + inn : "";
+      document.getElementById(`dpp-${ti}-${k}`).textContent = n ? pts : "";
+    }
     const tt = teamTotals(r, t);
     for (let h = 0; h < 18; h++) document.getElementById(`th-${ti}-${h}`).textContent = holeTeam[h].total ?? "";
     document.getElementById(`th-${ti}-out`).textContent = tt.out || "";
@@ -861,7 +915,7 @@ function vBoard(){
       <div class="scroll"><table>
       <thead><tr><th>Pos</th><th>Team</th><th class="r">Out</th><th class="r">In</th><th class="r">Points</th><th class="r">Thru</th><th class="r">Team wins</th><th class="r">Each player</th></tr></thead>
       <tbody>${st.teams.map(x => `<tr><td><span class="tile pos num">${x.tied ? "T" : ""}${x.pos}</span></td>
-        <td><div class="tname">${esc(x.t.name)}</div><div class="members">${x.t.members.map(m => `<span class="tier ${m.tier}">${m.tier}</span>${esc(playerName(m.pid))}`).join(" &nbsp; ")}</div>${x.tbNote ? `<div class="members" style="color:var(--gold-soft)">${esc(x.tbNote)}</div>` : ""}</td>
+        <td><div class="tname">${esc(x.t.name)}</div><div class="members">${x.t.members.map(m => `<span class="tier ${m.tier}">${m.tier}</span>${esc(playerName(m.pid))}`).join(" &nbsp; ")}${drawCount(x.t) ? " &nbsp; " + Array(drawCount(x.t)).fill(`<span class="tier draw">–</span>Draw`).join(" &nbsp; ") : ""}</div>${x.tbNote ? `<div class="members" style="color:var(--gold-soft)">${esc(x.tbNote)}</div>` : ""}</td>
         <td class="r"><span class="tile sm num">${x.out}</span></td><td class="r"><span class="tile sm num">${x.inn}</span></td><td class="r"><span class="tile num${x.pos === 1 && x.total ? " lead" : ""}">${x.total}</span></td><td class="r num muted">${x.holesDone === 18 ? "F" : x.holesDone}</td>
         <td class="r num">${x.teamPay ? money(x.teamPay) : "–"}</td><td class="r num"><b>${x.perPlayer ? money(x.perPlayer) : "–"}</b></td></tr>`).join("")}</tbody>
     </table></div>

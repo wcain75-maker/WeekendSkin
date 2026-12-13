@@ -11,7 +11,8 @@ Live app: https://wcain75-maker.github.io/WeekendSkin/
 - **Teams of 4:** each team gets one random player from each group. If the count isn't a multiple of 4, some teams play with 3.
 - **Points per hole, per player:** bogey 1, par 2, birdie 3, eagle 4, albatross 5. Double bogey or worse scores 0.
 - **Team score:** the best 3 player scores on each hole count.
-- **Skins:** a hole's skin goes to the team with the outright best score on it. Ties win nothing and nothing carries over.
+- **Draw:** a team with fewer than 4 players gets a "Draw" in each open spot. Its score on each hole is the average of the D players' scores, rounded to the nearest stroke. The Draw counts toward the team's best 3 but wins no skins, pins or money.
+- **Skins:** individual. A hole's skin goes to the player with the outright most points on it within their skins group (see Payouts). Ties win nothing and nothing carries over.
 - **Net points (optional):** turned on per round. Handicap strokes are taken off by stroke index.
 
 ## Payouts
