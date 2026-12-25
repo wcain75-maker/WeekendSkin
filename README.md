@@ -33,8 +33,21 @@ For each player: rounds played, best and worst 18-hole score, average score, bir
 
 Players can join from the **Join / Sign in** button with their email, a password and their player ID. The admin approves each request on the Roster page; once approved, the player gets a **My Stats** page with their own numbers. The full Player Dashboard stays visible to everyone. Only the admin can change data.
 
+## Thursday league
+
+- **Teams:** two players for the season. Everyone plays everyone before a repeat; an odd number of teams means one bye a week.
+- **Match:** nine holes, 10 points. Each hole is worth 1, and the lower total after strokes is worth 1. Ties split the point.
+- **Team handicap:** 35% of the lower and 15% of the higher nine-hole handicap (half the roster number), rounded. These shares are placeholders until the league confirms its rule. The higher team gets the difference on the hardest holes of that nine.
+- **Formats, per night:** scramble (one team score), shamble (whose drive, plus each player's score, with team strokes) or regular (each player's own ball, with strokes based on the lowest handicap in the match). For shamble and regular, choose whether the better score or both scores count.
+- **Locks:** handicaps, subs, nine and format lock at the first score. Standings count finished matches only. Changes after a match finishes are logged for the admin.
+
+## Weak signal
+
+Scores are kept on the phone until the database confirms them, then saved without re-entry. The app also opens with no signal after it has been opened once online. If two phones enter different numbers for the same hole, the app shows both and asks which is right.
+
 ## Files
 
 - `index.html` is the whole app: page, styles and code in one file.
+- `sw.js` keeps a copy of the page on the phone so it opens with no signal.
 - Players, rounds, scores and payouts are saved in a Supabase (Postgres) database, not in this repository.
 - Anyone with the link can view. Only the admin account can sign players up, draw teams, enter scores and set payouts.

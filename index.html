@@ -234,6 +234,36 @@ button.size[aria-checked="true"] .t{color:var(--board-muted)}
 .course-grid thead th:first-child{text-align:left}
 .course-grid input{width:46px;text-align:center;padding:6px 2px;font-family:var(--display);font-size:17px;font-weight:600}
 details summary{cursor:pointer;font-weight:600}
+/* waiting scores, no signal, two phones disagreeing */
+#status{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+#status:empty{display:none}
+.banner.clash{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;border:2px solid var(--flag);background:var(--surface);font-size:14px}
+.banner.clash button{min-height:44px}
+/* thursday league */
+.lgms{display:flex;flex-direction:column;gap:8px}
+button.lgm{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:2px 10px;align-items:center;width:100%;padding:10px 12px;border-radius:10px;background:var(--surface);text-transform:none;letter-spacing:.02em;min-height:44px}
+button.lgm span{overflow-wrap:anywhere;text-align:left} button.lgm span:last-of-type{text-align:right}
+button.lgm b{font-size:20px;white-space:nowrap} button.lgm small{grid-column:1/-1;font:500 12px var(--body);color:var(--muted)}
+button.lgm[aria-pressed="true"]{background:var(--green);border-color:var(--gold);color:var(--green-ink)}
+button.lgm[aria-pressed="true"] small{color:var(--board-muted)}
+#lgCardWrap{scroll-margin-top:170px}
+.lgcard{table-layout:fixed;margin-top:14px}
+.lgcard th,.lgcard td{text-align:center;padding:6px 4px;overflow-wrap:anywhere}
+.lgcard th{white-space:normal;letter-spacing:.03em;background:var(--green);color:var(--green-ink)}
+.lgcard th:first-child{width:21%} .lgcard th:last-child{width:21%}
+.lgcard th:first-child,.lgcard td:first-child{text-align:left;padding-left:14px}
+.lgcard td:first-child b{font-family:var(--display);font-size:20px} .lgcard td small{display:block;font-size:12px;color:var(--muted)}
+.lgcard td:last-child{font-family:var(--display);font-weight:600;font-size:15px;color:var(--fairway)}
+.lgc{position:relative;display:inline-block}
+.lgc input{width:54px;height:44px;text-align:center;padding:0;font-family:var(--display);font-size:22px;font-weight:600}
+.lgc i{position:absolute;left:calc(100% + 3px);top:50%;transform:translateY(-50%);font-style:normal;font-size:11px;color:var(--flag);white-space:nowrap}
+.lgpair{display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:center}
+.lgpair label{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;color:var(--muted);max-width:76px}
+.lgdrive{margin-top:6px;max-width:100%;min-height:36px;font-size:13px;padding:4px 6px}
+.lgcard .sum td{background:var(--surface-2);font-family:var(--display);font-size:18px;font-weight:700} .lgcard .sum td small{font-family:var(--body);font-weight:400}
+.lgcard .big td{font-size:26px;color:var(--ink)}
+.lgsubs{display:flex;flex-direction:column;gap:8px}.lgsubs select{width:100%;min-height:44px}
+.lglog{list-style:none;margin:0;padding:0;font-size:13px} .lglog li{padding:7px 0;border-bottom:1px dotted var(--line)}
 </style>
 
 <header class="top stripes">
@@ -255,6 +285,7 @@ details summary{cursor:pointer;font-weight:600}
       <a href="#signup">Sign-up &amp; Teams</a>
       <a href="#scores">Scorecard</a>
       <a href="#board">Leaderboard &amp; Payouts</a>
+      <a href="#league">Thursday League</a>
       <a href="#dashboard">Player Dashboard</a>
       <a href="#me" id="meTab">My Stats</a>
       <a href="#roster">Roster</a>
@@ -262,6 +293,7 @@ details summary{cursor:pointer;font-weight:600}
     </nav>
   </div>
 </header>
+<div class="wrap" id="status" role="status" aria-live="polite"></div>
 <main class="wrap" id="app"><div class="empty"><b>Loading the clubhouse…</b>Connecting to saved players and rounds.</div></main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -435,13 +467,13 @@ function moneySummary(round){
 // The publishable key is meant to be public; row level security decides who can change data.
 const SB_URL = "https://mkljlcfgmavkccnqrjks.supabase.co";
 const SB_KEY = "sb_publishable_bHYU7vwGsX5tKkPQ8VgRTQ_EIBPfyCc";
-const S = { players: {}, rounds: {}, links: {}, course: null, mode: "loading", user: null, organizer: false, live: false };
+const S = { players: {}, rounds: {}, links: {}, course: null, leagues: {}, lgTeams: {}, lgWeeks: {}, lgMatches: {}, entries: {}, corrections: {}, mode: "loading", user: null, organizer: false, live: false, synced: false };
 let sb = null;
 
 const toPlayer = row => ({playerId: row.player_id, name: row.name, handicap: Number(row.handicap), demo: !!row.demo});
 const toCourse = row => ({name: row.name, par: row.par.map(Number), si: row.si.map(Number)});
 function applyRound(row){
-  const r = S.rounds[row.id] ||= {id: row.id, signups: [], teams: [], scores: {}, pins: {}, _rp: {}};
+  const r = S.rounds[row.id] ||= {id: row.id, signups: [], teams: [], scores: {}, pins: {}, _rp: {}, _sv: {}};
   Object.assign(r, {date: row.play_date, courseName: row.course_name, par: row.par.map(Number), si: row.si.map(Number), expected: row.expected, net: row.net, status: row.status, payout: row.payout || {}, drawnAt: row.drawn_at ? Date.parse(row.drawn_at) : null, createdAt: Date.parse(row.created_at || new Date().toISOString())});
 }
 function rebuildRound(r){
@@ -454,7 +486,14 @@ function rebuildRound(r){
   r.teams = r.teams.filter(t => t.members.length);
 }
 function applyRP(row, del){ const r = S.rounds[row.round_id]; if (!r) return; if (del) delete r._rp[row.player_id]; else r._rp[row.player_id] = {...r._rp[row.player_id], ...row}; rebuildRound(r); }
-function applyScore(row, del){ const r = S.rounds[row.round_id]; if (!r) return; const a = r.scores[row.player_id] ||= Array(18).fill(null); a[row.hole - 1] = del ? null : row.strokes; }
+// _sv holds what the database has; scores is that plus anything still waiting on this phone
+function applyScore(row, del){
+  const r = S.rounds[row.round_id]; if (!r) return;
+  const h = row.hole - 1, v = del ? null : row.strokes, q = Q[qKey({k: "r", id: row.round_id, pid: row.player_id, h})];
+  ((r._sv ||= {})[row.player_id] ||= Array(18).fill(null))[h] = v;
+  (r.scores[row.player_id] ||= Array(18).fill(null))[h] = q ? q.v : v;
+}
+function applyEntry(row, del){ const m = S.entries[row.match_id] ||= {}, k = eKey(row.side, row.hole - 1, row.entry); if (del) delete m[k]; else m[k] = row.value; }
 // pins are keyed "holeIndex:group", e.g. "2:AB"
 function applyPin(row, del){ const r = S.rounds[row.round_id]; if (!r) return; const k = `${row.hole - 1}:${row.grp || "ALL"}`; if (del) delete r.pins[k]; else r.pins[k] = row.player_id; }
 function applyChange(table, row, del){
@@ -464,38 +503,211 @@ function applyChange(table, row, del){
   else if (table === "round_players") applyRP(row, del);
   else if (table === "scores") applyScore(row, del);
   else if (table === "pins") applyPin(row, del);
+  else if (table === "leagues"){ if (del) delete S.leagues[row.id]; else S.leagues[row.id] = {id: row.id, name: row.name, lowPct: Number(row.low_pct), highPct: Number(row.high_pct), par: row.par.map(Number), si: row.si.map(Number), createdAt: Date.parse(row.created_at || new Date().toISOString())}; }
+  else if (table === "league_teams"){ if (del) delete S.lgTeams[row.id]; else S.lgTeams[row.id] = {id: row.id, lg: row.league_id, name: row.name, p: [row.p1, row.p2], at: row.created_at || ""}; }
+  else if (table === "league_weeks"){ const k = `${row.league_id}:${row.week}`; if (del) delete S.lgWeeks[k]; else S.lgWeeks[k] = {lg: row.league_id, week: row.week, date: row.play_date, nine: row.nine, format: row.format, counting: row.counting}; }
+  else if (table === "league_matches"){ if (del){ delete S.lgMatches[row.id]; delete S.entries[row.id]; } else S.lgMatches[row.id] = {id: row.id, lg: row.league_id, week: row.week, slot: row.slot, h: row.home, a: row.away, subs: {h: [row.h1, row.h2], a: [row.a1, row.a2]}, hcp: row.hcp, finishedAt: row.finished_at}; }
+  else if (table === "league_entries") applyEntry(row, del);
+  else if (table === "league_corrections"){ if (del) delete S.corrections[row.id]; else S.corrections[row.id] = row; }
   else if (table === "player_links"){ if (del) delete S.links[row.user_id]; else S.links[row.user_id] = {...row}; }
 }
 let changeQueued = false;
-function queueChanged(){ if (changeQueued) return; changeQueued = true; requestAnimationFrame(() => { changeQueued = false; changed(); }); }
+function queueChanged(){ if (changeQueued) return; changeQueued = true; setTimeout(() => { changeQueued = false; snapSoon(); changed(); }, 16); }
 
-async function fetchAll(table){
+/* ---------- outbox: every score waits on this phone until the database confirms it ----------
+   Each waiting score remembers the saved value it was typed over (base). The database only
+   accepts it if that is still the saved value; otherwise both numbers are shown and the
+   scorer picks. One localStorage key per score, so two open tabs can't wipe each other's. */
+const QP = "skins-q:";
+const Q = {};
+try { for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (k.startsWith(QP)) Q[k.slice(QP.length)] = JSON.parse(localStorage.getItem(k)); } } catch {}
+const qKey = it => it.k === "r" ? `r|${it.id}|${it.pid}|${it.h}` : `l|${it.id}|${it.side}|${it.h}|${it.entry}`;
+const qPut = (key, it) => { Q[key] = it; lsSet(QP + key, it); };
+const qDrop = key => { delete Q[key]; try { localStorage.removeItem(QP + key); } catch {} };
+const waiting = (f = () => true) => Object.values(Q).filter(it => f(it)).length;
+const waitText = n => n ? ` · ${n} waiting to save` : "";
+const eKey = (side, h, entry) => `${side}|${h}|${entry}`;
+
+function serverVal(it){
+  return (it.k === "r" ? S.rounds[it.id]?._sv?.[it.pid]?.[it.h] : S.entries[it.id]?.[eKey(it.side, it.h, it.entry)]) ?? null;
+}
+function setServer(it, v){
+  if (it.k === "r") applyScore({round_id: it.id, player_id: it.pid, hole: it.h + 1, strokes: v}, v == null);
+  else {
+    applyEntry({match_id: it.id, side: it.side, hole: it.h + 1, entry: it.entry, value: v}, v == null);
+    const m = S.lgMatches[it.id]; if (m && v != null && !m.hcp && it.hcp) m.hcp = it.hcp;
+  }
+}
+// put waiting weekend scores back on the card after saved data is (re)loaded
+function overlayAll(){ for (const it of Object.values(Q)) if (it.k === "r" && S.rounds[it.id]) (S.rounds[it.id].scores[it.pid] ||= Array(18).fill(null))[it.h] = it.v; }
+
+function enqueue(it){
+  const key = qKey(it), old = Q[key];
+  it.base = old ? old.base : serverVal(it);
+  it.sents = old?.sents || [];
+  if (old?.hcp) it.hcp = old.hcp;
+  if (it.v === it.base && !it.sents.length) qDrop(key); else qPut(key, it);
+  flushSoon(700);
+}
+let flushing = false, flushT = null;
+const recent = {}; // just-saved scores, re-applied if a slower full reload lands on top of them
+function flushSoon(ms){ clearTimeout(flushT); flushT = setTimeout(flush, ms); }
+async function flush(){
+  if (flushing) return flushSoon(400);
+  const keys = Object.keys(Q).filter(k => !Q[k].conflict);
+  if (!keys.length || !sb || !S.organizer) return;
+  flushing = true; let ok = navigator.onLine !== false;
+  for (let i = 0; ok && i < keys.length; i += 6) ok = (await Promise.all(keys.slice(i, i + 6).map(sendOne))).every(Boolean);
+  flushing = false;
+  queueChanged();
+  if (!ok) flushSoon(5000); else if (Object.values(Q).some(it => !it.conflict)) flushSoon(300);
+}
+async function sendOne(key){
+  const it = Q[key]; if (!it) return true;
+  const v = it.v, before = it.sents.slice();
+  it.sents = [...new Set([...before, v])]; qPut(key, it);
+  let data, error;
+  try {
+    const q = it.k === "r"
+      ? sb.rpc("save_round_score", {p_round: it.id, p_player: it.pid, p_hole: it.h + 1, p_value: v, p_base: it.base})
+      : sb.rpc("save_league_entry", {p_match: it.id, p_side: it.side, p_hole: it.h + 1, p_entry: it.entry, p_value: v, p_base: it.base, p_hcp: it.hcp || null});
+    const stop = new AbortController(), t = setTimeout(() => stop.abort(), 8000);
+    ({data, error} = await q.abortSignal(stop.signal)); clearTimeout(t);
+  } catch (e){ error = e; }
+  if (/^(22|23)/.test(error?.code || "")){ // not a possible score, so retrying would never work
+    qDrop(key); setServer(it, serverVal(it)); toast(`${v} isn't a score the app can save. Check that hole.`); return true;
+  }
+  if (error || !data) return false;
+  const now = Q[key]; // may have been retyped while this was on its way
+  if (data.status === "gone"){ qDrop(key); toast("That round or match was deleted, so its waiting score was dropped."); return true; }
+  if (data.status === "saved"){
+    recent[key] = {it, v, t: Date.now()};
+    if (now && now.v !== v) qPut(key, {...now, base: v, sents: []}); else qDrop(key);
+    setServer(it, v); return true;
+  }
+  // a different number is saved: ours from an earlier try whose answer got lost, or someone else's
+  if (before.includes(data.current ?? null)) qPut(key, {...now, base: data.current ?? null, sents: []});
+  else qPut(key, {...now, conflict: {cur: data.current ?? null}});
+  setServer(it, data.current ?? null);
+  return true;
+}
+function resolveConflict(key, keepMine){
+  const it = Q[key]; if (!it?.conflict) return;
+  const cur = it.conflict.cur;
+  if (keepMine){ delete it.conflict; qPut(key, {...it, base: cur, sents: []}); flushSoon(0); }
+  else { qDrop(key); setServer(it, cur); }
+  if (!keepMine && document.activeElement?.matches?.("input")) document.activeElement.blur();
+  queueChanged();
+}
+
+/* the last saved copy, so the app can open with no signal */
+const SNAP = "skins-data-v1", SNAP_URL = "saved-copy.json";
+const SNAP_KEYS = ["players", "rounds", "course", "leagues", "lgTeams", "lgWeeks", "lgMatches", "entries"];
+let snapT = null;
+function snapSoon(){ if (S.synced && !snapT) snapT = setTimeout(saveSnap, 1500); }
+async function saveSnap(){
+  clearTimeout(snapT); snapT = null;
+  if (!S.synced || !window.caches) return;
+  try { const o = {at: Date.now()}; SNAP_KEYS.forEach(k => o[k] = S[k]); await (await caches.open(SNAP)).put(SNAP_URL, new Response(JSON.stringify(o))); } catch {}
+}
+async function loadSnap(){
+  try {
+    const r = await (await caches.open(SNAP)).match(SNAP_URL); if (!r) return false;
+    const o = await r.json(); if (S.synced) return false;
+    SNAP_KEYS.forEach(k => { if (o[k]) S[k] = o[k]; });
+    // show saved scores plus whatever is still waiting, not what was waiting back then
+    Object.values(S.rounds).forEach(r => { r.scores = {}; for (const [pid, a] of Object.entries(r._sv || {})) r.scores[pid] = a.slice(); });
+    overlayAll(); S.copyAt = o.at; return true;
+  } catch { return false; }
+}
+
+function renderStatus(){
+  const el = $("#status"); if (!el) return;
+  const t = S.copyAt ? new Date(S.copyAt).toLocaleString([], {weekday: "short", hour: "numeric", minute: "2-digit"}) : "";
+  const n = waiting(it => !it.conflict);
+  let html = "";
+  if (S.mode === "cloud" && S.error) html += `<div class="banner warn">${Object.keys(S.players).length ? `No connection. ${t ? `This is the copy saved on this phone ${esc(t)}. ` : ""}${S.organizer ? "Scores you enter are kept here and save when the signal returns." : "It updates when the signal returns."}` : "Saved data can't be reached. It loads when your connection is back."}</div>`;
+  if (n && !S.organizer) html += `<div class="banner warn">${n} score${n === 1 ? " is" : "s are"} waiting on this phone. <a href="#account">Sign in</a> as the admin to save ${n === 1 ? "it" : "them"}.</div>`;
+  if (S.organizer) for (const [key, it] of Object.entries(Q)) if (it.conflict){
+    const show = v => it.entry === "drive" ? (v ? esc(entryWho(it, "p" + v)) : "none") : v ?? "blank";
+    html += `<div class="banner clash"><span><b>${esc(clashWhere(it))}</b> Another phone saved <b>${show(it.conflict.cur)}</b>. This phone has <b>${show(it.v)}</b>. Which is right?</span>
+      <span class="row" style="gap:8px"><button data-clash="${esc(key)}" data-keep="theirs">Keep ${show(it.conflict.cur)}</button><button data-clash="${esc(key)}" data-keep="mine">Use ${show(it.v)}</button></span></div>`;
+  }
+  if (el.dataset.html !== html){ el.innerHTML = html; el.dataset.html = html; }
+}
+function entryWho(it, entry){
+  const m = S.lgMatches[it.id], lg = m && leagueOf(m.lg); if (!m || !lg) return "League";
+  return entry === "team" ? lgTeam(lg, m[it.side]).name : playerName(matchPlayers(lg, m, it.side)[entry === "p2" ? 1 : 0]);
+}
+function clashWhere(it){
+  if (it.k === "r") return `${playerName(it.pid)}, hole ${it.h + 1}:`;
+  const m = S.lgMatches[it.id], lg = m && leagueOf(m.lg);
+  const hole = lg ? nineOf(lg, m) + it.h + 1 : it.h + 1;
+  return it.entry === "drive" ? `${entryWho(it, "team")}, drive on hole ${hole}:` : `${entryWho(it, it.entry)}, hole ${hole}:`;
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-clash]"); if (b) resolveConflict(b.dataset.clash, b.dataset.keep === "mine"); });
+window.addEventListener("online", () => { flushSoon(200); resync(); });
+window.addEventListener("offline", () => resync());
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible"){ flushSoon(200); if (S.error) resync(); } else if (snapT) saveSnap(); });
+
+
+
+// table -> columns that give a stable order, so paging can't skip or repeat rows
+const TABLES = {players: ["player_id"], courses: ["id"], rounds: ["id"], round_players: ["round_id", "player_id"], scores: ["round_id", "player_id", "hole"], pins: ["round_id", "hole", "grp"],
+  leagues: ["id"], league_teams: ["id"], league_weeks: ["league_id", "week"], league_matches: ["id"], league_entries: ["match_id", "side", "hole", "entry"]};
+async function fetchAll(table, order = TABLES[table] || []){
   const out = [];
   for (let from = 0; ; from += 1000){
-    const {data, error} = await sb.from(table).select("*").range(from, from + 999);
+    let q = sb.from(table).select("*"); order.forEach(c => q = q.order(c));
+    const {data, error} = await q.range(from, from + 999);
     if (error) throw error;
     out.push(...data);
     if (data.length < 1000) return out;
   }
 }
-async function loadAll(){
-  const [players, courses, rounds, rps, scores, pins] = await Promise.all(["players", "courses", "rounds", "round_players", "scores", "pins"].map(fetchAll));
-  S.players = {}; S.rounds = {};
-  players.forEach(x => applyChange("players", x)); courses.forEach(x => applyChange("courses", x));
-  rounds.forEach(x => applyChange("rounds", x)); rps.forEach(x => applyChange("round_players", x));
-  scores.forEach(x => applyChange("scores", x)); pins.forEach(x => applyChange("pins", x));
+let loading = null, liveBuffer = [];
+function loadAll(){ return loading ||= doLoad().finally(() => { loading = null; }); }
+async function doLoad(){
+  const t0 = Date.now(); liveBuffer = [];
+  const names = Object.keys(TABLES), rows = await Promise.all(names.map(t => fetchAll(t)));
+  Object.assign(S, {players: {}, rounds: {}, leagues: {}, lgTeams: {}, lgWeeks: {}, lgMatches: {}, entries: {}});
+  names.forEach((t, i) => rows[i].forEach(x => applyChange(t, x)));
+  // changes that arrived while loading may be newer than what was loaded
+  liveBuffer.forEach(p => applyChange(...p));
+  Object.values(recent).filter(x => x.t >= t0).forEach(x => setServer(x.it, x.v));
+  overlayAll();
+  S.synced = true; S.error = null;
+}
+let resyncT = null;
+async function resync(){
+  if (!sb) return;
+  clearTimeout(resyncT);
+  try { await loadAll(); S.mode = "cloud"; if (S.organizer) loadLinks().then(queueChanged); queueChanged(); flushSoon(100); }
+  catch (e){
+    const was = S.error; S.mode = "cloud"; S.error = e?.code || "unavailable";
+    if (was) renderStatus(); else changed();
+    resyncT = setTimeout(resync, 10000);
+  }
 }
 async function loadLinks(){
-  S.links = {};
-  if (!S.user) return;
-  try { (await fetchAll("player_links")).forEach(x => applyChange("player_links", x)); } catch {}
+  if (!S.user){ S.links = {}; S.corrections = {}; return; }
+  try { (await fetchAll("player_links", ["user_id"])).forEach(x => applyChange("player_links", x)); } catch {}
+  if (S.organizer) try { (await fetchAll("league_corrections", ["id"])).forEach(x => applyChange("league_corrections", x)); } catch {}
 }
-async function onAuth(session){
+async function onAuth(ev, session){
   const prev = S.user?.id;
-  S.user = session?.user || null;
-  S.organizer = false;
-  if (S.user){ const {data, error} = await sb.rpc("claim_organizer"); S.organizer = !error && !!data; }
-  if (S.user?.id !== prev) await loadLinks();
+  // with no signal an expired session can't refresh; it is still stored, so keep the person signed in
+  S.user = session?.user || (ev === "SIGNED_OUT" ? null : lsGet("sb-mkljlcfgmavkccnqrjks-auth-token", null)?.user) || null;
+  // remembered so the admin can keep scoring offline; the database still checks every save
+  S.organizer = !!S.user && lsGet("skins-admin", null) === S.user.id;
+  queueChanged();
+  if (S.user){
+    const id = S.user.id, {data, error} = await sb.rpc("claim_organizer");
+    if (S.user?.id !== id) return;
+    if (!error){ S.organizer = !!data; if (data) lsSet("skins-admin", id); else if (lsGet("skins-admin", null) === id) lsSet("skins-admin", null); }
+  }
+  if (S.user?.id !== prev){ S.links = {}; S.corrections = {}; await loadLinks(); }
+  if (S.organizer) flushSoon(200);
   // a new account that gave its player ID at sign-up asks for the link on first sign-in
   const wanted = S.user?.user_metadata?.player_id;
   if (S.user && wanted && !S.links[S.user.id] && S.players[keyOf(wanted)]){ try { await store.requestLink(wanted); } catch {} }
@@ -504,28 +716,33 @@ async function onAuth(session){
 const myLink = () => (S.user && S.links[S.user.id]) || null;
 const myPlayerId = () => myLink()?.status === "approved" ? myLink().player_id : null;
 async function boot(){
-  if (!window.supabase?.createClient){ S.mode = "error"; S.error = "library"; changed(); return; }
+  if (await loadSnap()){ S.mode = "cloud"; changed(); }
+  if (!window.supabase?.createClient){
+    if (S.mode !== "cloud") S.mode = "error";
+    S.error = "library"; changed();
+    window.addEventListener("online", () => location.reload()); return;
+  }
   sb = window.supabase.createClient(SB_URL, SB_KEY);
-  sb.auth.onAuthStateChange((_ev, session) => { setTimeout(() => onAuth(session), 0); });
+  sb.auth.onAuthStateChange((ev, session) => { setTimeout(() => onAuth(ev, session), 0); });
   const slow = setTimeout(() => { if (S.mode === "loading"){ S.slow = true; changed(); } }, 10000);
   sb.channel("skins-live")
-    .on("postgres_changes", {event: "*", schema: "public"}, p => { const del = p.eventType === "DELETE"; applyChange(p.table, del ? p.old : p.new, del); queueChanged(); })
+    .on("postgres_changes", {event: "*", schema: "public"}, p => { const del = p.eventType === "DELETE", c = [p.table, del ? p.old : p.new, del]; if (loading) liveBuffer.push(c); applyChange(...c); queueChanged(); })
     .subscribe(status => {
       const was = S.live; S.live = status === "SUBSCRIBED";
-      if (S.live && !was && S.mode === "cloud") loadAll().then(queueChanged).catch(() => {}); // catch up after a reconnect
-      queueChanged();
+      if (S.live && !was && S.synced) resync(); // catch up after a reconnect
+      if (S.live !== was) queueChanged();
     });
-  try { await loadAll(); S.mode = "cloud"; S.error = null; }
-  catch (e){ S.mode = "cloud"; S.error = e?.code || "unavailable"; }
+  await resync();
   clearTimeout(slow); S.slow = false;
-  changed();
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 }
 
 function needOrganizer(){ if (!S.organizer) throw {code: "auth"}; }
 async function run(q){ const {error} = await q; if (error) throw error; }
 function errMsg(e){
   if (e?.code === "auth" || e?.code === "42501") return "Only the admin account can make changes.";
-  if (e?.code === "23503") return "That player has played in rounds, so they can't be removed.";
+  if (e?.code === "23503") return "That player has played in rounds or is on a league team, so they can't be removed.";
+  if (e?.code === "inleague") return "Some sample players are on a league team. Delete that league first.";
   if (e?.code === "23505") return "That ID is already taken.";
   if (e?.code === "noplayer") return "That player ID isn't on the roster. Check it with the admin.";
   return "That didn't save. Check your connection and try again.";
@@ -546,7 +763,8 @@ const store = {
   },
   async clearDemo(){
     needOrganizer();
-    const ids = Object.values(S.players).filter(p => p.demo).map(p => p.playerId);
+    const ids = Object.values(S.players).filter(p => p.demo).map(p => p.playerId), demo = new Set(ids);
+    if (Object.values(S.lgTeams).some(t => t.p.some(p => demo.has(p))) || Object.values(S.lgMatches).some(m => [...m.subs.h, ...m.subs.a].some(p => demo.has(p)))) throw {code: "inleague"};
     for (let i = 0; i < ids.length; i += 100){ const part = ids.slice(i, i + 100); await run(sb.from("round_players").delete().in("player_id", part)); await run(sb.from("players").delete().in("player_id", part)); }
     await loadAll(); queueChanged();
   },
@@ -576,7 +794,7 @@ const store = {
       const add = [...want.values()].filter(s => !have.has(s.pid)).map(s => ({round_id: id, player_id: s.pid, hcp: Number(s.hcp) || 0, signed_up_at: new Date().toISOString()}));
       const drop = [...have].filter(pid => !want.has(pid));
       if (add.length){ await run(sb.from("round_players").insert(add)); add.forEach(x => applyRP(x)); }
-      if (drop.length){ await run(sb.from("round_players").delete().eq("round_id", id).in("player_id", drop)); drop.forEach(pid => { applyRP({round_id: id, player_id: pid}, true); delete r.scores[pid]; }); }
+      if (drop.length){ await run(sb.from("round_players").delete().eq("round_id", id).in("player_id", drop)); drop.forEach(pid => { applyRP({round_id: id, player_id: pid}, true); delete r.scores[pid]; delete r._sv[pid]; }); }
     }
     if (patch.teams){
       if (!patch.teams.length){
@@ -640,10 +858,11 @@ function sizePicker(target, selected, disabled){
   return `<div class="sizes" role="radiogroup" aria-label="Number of players">${SIZES.map(n => `<button type="button" class="size" role="radio" aria-checked="${n === selected}" data-act="size" data-target="${target}" data-n="${n}"${disabled ? " disabled" : ""}>${FOURSOME}<span class="n num">${n}</span><span class="t">${n / 4} team${n === 4 ? "" : "s"}</span></button>`).join("")}</div>`;
 }
 const curRound = () => S.rounds[V.roundId] || null;
-function route(){ const h = location.hash.slice(1); return ["signup","scores","board","dashboard","me","roster","course","account"].includes(h) ? h : "signup"; }
+function route(){ const h = location.hash.slice(1); return ["signup","scores","board","league","dashboard","me","roster","course","account"].includes(h) ? h : "signup"; }
 
 let lastSig = "";
 function changed(){
+  renderStatus();
   // keep the round picker valid
   const rs = roundsSorted();
   if (!S.rounds[V.roundId]) V.roundId = rs[0]?.id || null;
@@ -651,15 +870,17 @@ function changed(){
   sel.innerHTML = rs.length ? rs.map(r => `<option value="${esc(r.id)}"${r.id === V.roundId ? " selected" : ""}>${esc(r.date)} · ${esc(r.courseName || "Round")}${r.status === "final" ? " ✓" : ""}</option>`).join("") : `<option value="">No rounds yet</option>`;
   const pill = $("#modePill");
   const good = S.mode === "cloud" && !S.error;
-  pill.textContent = S.mode === "error" ? "App didn't load" : S.mode === "loading" ? (S.slow ? "Still connecting…" : "Connecting…") : S.error ? "Can't reach saved data" : (S.live ? "Live" : "Saved") + (S.organizer ? " · admin" : " · view only");
-  pill.className = "pill " + (good ? "ok" : "warn");
+  const nWait = waiting();
+  pill.textContent = nWait && S.mode === "cloud" ? `${nWait} waiting to save` : S.mode === "error" ? "App didn't load" : S.mode === "loading" ? (S.slow ? "Still connecting…" : "Connecting…") : S.error ? "No connection" : (S.live ? "Live" : "Saved") + (S.organizer ? " · admin" : " · view only");
+  pill.className = "pill " + (good && !nWait ? "ok" : "warn");
   const acct = $("#acctLink");
   acct.textContent = S.user ? (S.organizer ? "Admin" : myPlayerId() ? "My account" : "Signed in") : "Join / Sign in";
   // scorecard patches in place so typing isn't interrupted
   if (route() === "scores" && $("#scoreCard") && lastSig === scoreSig()){ patchScorecard(); return; }
+  if (route() === "league" && $("#lgCardWrap") && lgLast === lgSig()){ fillLeague(); return; }
   render();
 }
-function scoreSig(){ const r = curRound(); return r ? r.id + "|" + JSON.stringify(r.teams?.map(t => t.members.map(m => m.pid))) + "|" + r.net : ""; }
+function scoreSig(){ const r = curRound(); return r ? S.organizer + "|" + r.id + "|" + JSON.stringify(r.teams?.map(t => t.members.map(m => m.pid))) + "|" + r.net : ""; }
 
 function render(){
   const r = route();
@@ -671,10 +892,9 @@ function render(){
   if (S.mode === "loading"){
     app.innerHTML = `<div class="empty">${CUP}<b>Loading the clubhouse…</b>${S.slow ? "This is taking longer than usual. Check your connection." : "Connecting to saved players and rounds."}</div>`; return;
   }
-  const views = {signup: vSignup, scores: vScores, board: vBoard, dashboard: vDashboard, roster: vRoster, course: vCourse, account: vAccount, me: vMe};
+  const views = {signup: vSignup, scores: vScores, board: vBoard, league: vLeague, dashboard: vDashboard, roster: vRoster, course: vCourse, account: vAccount, me: vMe};
   const active = document.activeElement?.id;
-  const notes = (S.error ? `<div class="banner warn" style="margin-bottom:14px">Saved data can't be reached right now. Reload the page when your connection is back.</div>` : "")
-    + (!S.organizer && ["signup","scores","roster","course"].includes(r) ? `<div class="banner" style="margin-bottom:14px">You're viewing. <a href="#account">Sign in</a> as the admin to sign players up, draw teams, enter scores or set payouts.</div>` : "");
+  const notes = (!S.organizer && ["signup","scores","league","roster","course"].includes(r) ? `<div class="banner" style="margin-bottom:14px">You're viewing. <a href="#account">Sign in</a> as the admin to sign players up, draw teams, enter scores or set payouts.</div>` : "");
   app.innerHTML = notes + views[r]();
   lastSig = r === "scores" ? scoreSig() : "";
   if (active){ const el = document.getElementById(active); if (el && el.tagName !== "BUTTON") el.focus(); }
@@ -686,7 +906,7 @@ function vSignup(){
   const newRound = `
     <div class="panel"><h2>Start a round</h2>
       <form class="row" id="newRoundForm">
-        <label class="f" for="nrDate">Date<input type="date" id="nrDate" value="${new Date().toISOString().slice(0,10)}" required></label>
+        <label class="f" for="nrDate">Date<input type="date" id="nrDate" value="${isoOf(new Date())}" required></label>
         <label class="f" for="nrCourse">Course<input id="nrCourse" value="${esc(course().name)}" size="18"></label>
         <div class="f" style="flex-basis:100%"><span class="f">Number of players</span>${sizePicker("new", V.newCount, false)}</div>
         <button class="primary" type="submit">Open sign-up</button>
@@ -788,7 +1008,7 @@ function vScores(){
   const parSum = (a, b) => r.par.slice(a, b).reduce((x, y) => x + y, 0);
   const rowFor = m => {
     let cells = "";
-    const cellsFor = (a, b) => { let h = ""; for (let i = a; i < b; i++) h += `<td><div class="cell"><input id="sc-${esc(m.pid)}-${i}" data-pid="${esc(m.pid)}" data-h="${i}" inputmode="numeric" maxlength="2" aria-label="${esc(playerName(m.pid))} hole ${i + 1}"><span class="p" id="pt-${esc(m.pid)}-${i}"></span></div></td>`; return h; };
+    const cellsFor = (a, b) => { let h = ""; for (let i = a; i < b; i++) h += `<td><div class="cell"><input id="sc-${esc(m.pid)}-${i}" data-pid="${esc(m.pid)}" data-h="${i}"${S.organizer ? "" : " readonly"} inputmode="numeric" maxlength="2" autocomplete="off" aria-label="${esc(playerName(m.pid))} hole ${i + 1}"><span class="p" id="pt-${esc(m.pid)}-${i}"></span></div></td>`; return h; };
     cells += cellsFor(0, 9) + `<td class="tot" id="out-${esc(m.pid)}"></td>` + cellsFor(9, 18) + `<td class="tot" id="in-${esc(m.pid)}"></td><td class="tot" id="gr-${esc(m.pid)}"></td><td class="tot" id="pp-${esc(m.pid)}"></td>`;
     return `<tr><td><div style="display:flex;gap:8px;align-items:center"><span class="tier ${m.tier}">${m.tier}</span><span><b>${esc(playerName(m.pid))}</b><br><span class="small muted num">ID ${esc(m.pid)} · hcp ${m.hcp}${r.net ? " · " + Math.round(m.hcp) + " strokes" : ""}</span></span></div></td>${cells}</tr>`;
   };
@@ -843,7 +1063,7 @@ function patchScorecard(){
         const s = r.scores?.[m.pid]?.[h] || null;
         const inp = document.getElementById(`sc-${m.pid}-${h}`);
         if (!inp) continue;
-        if (document.activeElement !== inp && !inp.dataset.dirty) inp.value = s || "";
+        if (document.activeElement !== inp) inp.value = s || "";
         const diff = s ? s - r.par[h] : null;
         inp.className = diff == null ? "" : diff <= -2 ? "s-eagle" : diff === -1 ? "s-birdie" : diff === 1 ? "s-bogey" : diff >= 2 ? "s-double" : "";
         const p = playerHolePts(r, m.pid, h);
@@ -880,7 +1100,7 @@ function patchScorecard(){
     document.getElementById(`th-${ti}-in`).textContent = tt.inn || "";
     document.getElementById(`th-${ti}-tot`).textContent = tt.total || "";
     const me = st.find(x => x.i === ti);
-    document.getElementById("tp-" + ti).textContent = `${tt.total} pts · ${tt.holesDone}/18 holes · ${ordinal(me.pos)}${me.tied ? " (tied)" : ""} of ${st.length}`;
+    document.getElementById("tp-" + ti).textContent = `${tt.total} pts · ${tt.holesDone}/18 holes · ${ordinal(me.pos)}${me.tied ? " (tied)" : ""} of ${st.length}${waitText(waiting(it => it.k === "r" && it.id === r.id && t.members.some(m => m.pid === it.pid)))}`;
     const done = document.getElementById("td-" + ti); if (done) done.hidden = tt.holesDone !== 18;
   });
 }
@@ -1165,6 +1385,7 @@ async function doConfirmed(key){
   const r = curRound();
   if (key === "delround" && r){ await store.deleteRound(r.id); V.roundId = null; toast("Round deleted"); }
   else if (key === "draw" && r){ await store.patchRound(r.id, {teams: drawTeams(r), drawnAt: Date.now(), status: "teams"}); V.team = 0; toast("Teams redrawn"); }
+  else if (key === "lgdelete" || key === "lgclear") await lgConfirmed(key);
   else if (key === "cleardemo"){ await store.clearDemo(); toast("Sample players removed"); }
   else if (key.startsWith("delplayer:")){ await store.deletePlayer(key.slice(10)); toast("Player removed"); }
   else if (key === "withdraw"){ await store.withdrawLink(); toast("Request cancelled"); }
@@ -1178,19 +1399,11 @@ async function signUp(pid){
   await store.patchRound(r.id, {signups});
   toast(`${p.name} signed up · ${signups.length} in`);
 }
-const pendingWrites = {};
 function queueScore(pid, h, val){
-  const r = curRound(); if (!r) return;
-  const arr = (r.scores?.[pid] || Array(18).fill(null)).slice();
-  while (arr.length < 18) arr.push(null);
-  arr[h] = val;
-  r.scores ??= {}; r.scores[pid] = arr; // optimistic
-  patchScorecard();
-  clearTimeout(pendingWrites[pid]);
-  pendingWrites[pid] = setTimeout(async () => {
-    try { await store.patchRound(r.id, {scores: {[pid]: arr}}); document.querySelectorAll(`input[data-pid="${CSS.escape(pid)}"]`).forEach(i => delete i.dataset.dirty); }
-    catch (e) { toast(e?.code === "auth" ? errMsg(e) : "Score didn't save. Check your connection and re-enter it."); }
-  }, 500);
+  const r = curRound(); if (!r || !S.organizer) return;
+  (r.scores[pid] ||= Array(18).fill(null))[h] = val; // on the card right away
+  enqueue({k: "r", id: r.id, pid, h, v: val});
+  renderStatus(); patchScorecard();
 }
 function demoPlayers(){
   const first = ["Alex","Blake","Casey","Drew","Emery","Finley","Gray","Harper","Indy","Jordan","Kai","Logan","Morgan","Noel","Oakley","Parker","Quinn","Reese","Sawyer","Taylor"];
@@ -1281,7 +1494,6 @@ document.addEventListener("input", e => {
   const t = e.target;
   if (t.matches(".cell input")){
     t.value = t.value.replace(/\D/g, "").slice(0, 2);
-    t.dataset.dirty = "1";
     const v = t.value ? Number(t.value) : null;
     queueScore(t.dataset.pid, +t.dataset.h, v && v > 0 ? v : null);
   }
@@ -1309,9 +1521,346 @@ document.addEventListener("change", async e => {
   } catch (err){ toast(errMsg(err)); }
 });
 
+/* ---------- Thursday league: two-player teams, nine holes, 10-point match ----------
+   Each hole is worth a point (split on a tie after strokes) and the lower nine-hole total
+   after strokes is worth one more. Formats: scramble (one team score), shamble (best drive,
+   then each player's own score) and regular (each player's own ball). */
+V.leagueId = lsGet("skins-league", null); V.week = null; V.match = null;
+const FORMATS = {scramble: "Scramble", shamble: "Shamble", regular: "Regular nine-hole"};
+const half = n => (n % 1 ? (Math.floor(n) || "") + "½" : String(n));
+const dayOf = iso => { const [y, m, d] = String(iso || "").split("-").map(Number); return new Date(y, m - 1, d); };
+const niceDate = d => d ? dayOf(d).toLocaleDateString([], {weekday: "short", month: "short", day: "numeric"}) : "No date";
+const isoOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const addDays = (iso, n) => { const d = dayOf(iso); d.setDate(d.getDate() + n); return isoOf(d); };
+const nextThursday = () => { const d = new Date(); d.setDate(d.getDate() + ((4 - d.getDay() + 7) % 7)); return isoOf(d); };
+const shortName = pid => playerName(pid).replace(/\s*\(.*\)$/, "").split(/\s+/)[0];
+
+const leaguesSorted = () => Object.values(S.leagues).sort((a, b) => b.createdAt - a.createdAt);
+function leagueOf(id){
+  const l = S.leagues[id]; if (!l) return null;
+  const weeks = {}; Object.values(S.lgWeeks).filter(w => w.lg === id).forEach(w => weeks[w.week] = w);
+  return {...l, teams: Object.values(S.lgTeams).filter(t => t.lg === id).sort((a, b) => a.at.localeCompare(b.at) || a.name.localeCompare(b.name)), weeks};
+}
+const curLeague = () => leagueOf(S.leagues[V.leagueId] ? V.leagueId : leaguesSorted()[0]?.id);
+const lgTeam = (lg, id) => lg.teams.find(t => t.id === id) || {id, name: "Removed team", p: []};
+const lgMatches = lg => Object.values(S.lgMatches).filter(m => m.lg === lg.id && lg.weeks[m.week]);
+const matchPlayers = (lg, m, side) => lgTeam(lg, m[side]).p.map((pid, i) => m.subs?.[side]?.[i] || pid);
+const fmtOf = (lg, m) => lg.weeks[m.week]?.format || "scramble";
+const nineOf = (lg, m) => lg.weeks[m.week]?.nine === "back" ? 9 : 0;
+const entriesFor = f => f === "scramble" ? ["team"] : ["p1", "p2"];
+const waitingFor = m => Object.values(Q).filter(it => it.k === "l" && it.id === m.id);
+// what the card shows: the waiting score if there is one, else the saved one
+function val(m, side, h, entry){
+  const q = Q[qKey({k: "l", id: m.id, side, h, entry})];
+  return (q ? q.v : S.entries[m.id]?.[eKey(side, h, entry)]) ?? null;
+}
+const mStarted = m => Object.keys(S.entries[m.id] || {}).length > 0 || waitingFor(m).some(it => it.v != null);
+const lgStarted = lg => lgMatches(lg).some(mStarted);
+
+// Team handicap: a share of each player's nine-hole handicap (half the roster number), lower handicap first
+const nineHcp = pid => (Number(S.players[keyOf(pid)]?.handicap) || 0) / 2;
+function teamHcp(lg, pids){
+  const h = pids.map(nineHcp).sort((a, b) => a - b);
+  // tidy float noise first so an exact half always rounds up
+  return Math.round(Number((((h[0] || 0) * lg.lowPct + (h[1] || 0) * lg.highPct) / 100).toFixed(6))) || 0;
+}
+function liveHcp(lg, m){
+  const H = matchPlayers(lg, m, "h"), A = matchPlayers(lg, m, "a"), own = p => Math.round(nineHcp(p)) || 0;
+  return {h: teamHcp(lg, H), a: teamHcp(lg, A), hp: H.map(own), ap: A.map(own)};
+}
+const matchHcp = (lg, m) => (mStarted(m) && (m.hcp || waitingFor(m).find(it => it.hcp)?.hcp)) || liveHcp(lg, m);
+// n strokes over this nine, hardest holes first
+function spread(lg, m, n){
+  const off = nineOf(lg, m), order = [...Array(9).keys()].sort((x, y) => lg.si[off + x] - lg.si[off + y]);
+  const s = Array(9).fill(0); for (let i = 0; i < n; i++) s[order[i % 9]]++;
+  return s;
+}
+// Scramble and shamble: the higher team gets the difference. Regular: each player gets the difference from the lowest of the four.
+function matchStrokes(lg, m){
+  const hc = matchHcp(lg, m);
+  if (fmtOf(lg, m) === "regular"){
+    const low = Math.min(...hc.hp, ...hc.ap), z = Array(9).fill(0);
+    return {h: z, a: z, hp: hc.hp.map(x => spread(lg, m, x - low)), ap: hc.ap.map(x => spread(lg, m, x - low)), hn: hc.hp.map(x => x - low), an: hc.ap.map(x => x - low), n: 0, side: null};
+  }
+  const d = hc.h - hc.a, z = Array(9).fill(0);
+  return {h: d > 0 ? spread(lg, m, d) : z, a: d < 0 ? spread(lg, m, -d) : z, hp: [z, z], ap: [z, z], n: Math.abs(d), side: d > 0 ? "h" : d < 0 ? "a" : null};
+}
+// A side's score on a hole after strokes; null until every score the format needs is in
+function sideNet(lg, m, st, side, i){
+  const f = fmtOf(lg, m), g = entriesFor(f).map(e => val(m, side, i, e));
+  if (g.some(x => !x)) return null;
+  const p = g.map((x, k) => x - (f === "regular" ? st[side + "p"][k][i] : 0));
+  return (lg.weeks[m.week].counting === "both" ? p.reduce((a, b) => a + b, 0) : Math.min(...p)) - st[side][i];
+}
+function scoreMatch(lg, m){
+  const st = matchStrokes(lg, m); let h = 0, a = 0, done = 0, nh = 0, na = 0; const holes = [];
+  for (let i = 0; i < 9; i++){
+    const x = sideNet(lg, m, st, "h", i), y = sideNet(lg, m, st, "a", i);
+    if (x == null || y == null){ holes.push(null); continue; }
+    done++; nh += x; na += y;
+    const w = x < y ? 1 : x > y ? 0 : .5; holes.push(w); h += w; a += 1 - w;
+  }
+  let overall = null;
+  if (done === 9){ overall = nh < na ? 1 : nh > na ? 0 : .5; h += overall; a += 1 - overall; }
+  return {h, a, done, holes, overall, nh, na, st};
+}
+function lgStandings(lg){
+  const t = {}; lg.teams.forEach(x => t[x.id] = {t: x, pts: 0, w: 0, l: 0, d: 0});
+  for (const m of lgMatches(lg)){
+    const r = scoreMatch(lg, m); if (r.done < 9 || !t[m.h] || !t[m.a]) continue;
+    for (const [id, mine, his] of [[m.h, r.h, r.a], [m.a, r.a, r.h]]){ const x = t[id]; x.pts += mine; if (mine > his) x.w++; else if (mine < his) x.l++; else x.d++; }
+  }
+  const list = Object.values(t).sort((a, b) => b.pts - a.pts || b.w - a.w || a.t.name.localeCompare(b.t.name));
+  list.forEach((x, i) => x.pos = i && list[i - 1].pts === x.pts ? list[i - 1].pos : i + 1);
+  list.forEach(x => x.tied = list.filter(y => y.pos === x.pos).length > 1);
+  return list;
+}
+// Circle method: everyone plays everyone before anyone repeats; an odd team count gives one bye a week
+function buildSchedule(teamIds, weeks, start){
+  const ids = shuffle(teamIds); if (ids.length % 2) ids.push(null);
+  const n = ids.length, W = [], M = [];
+  for (let w = 0; w < weeks; w++){
+    const r = w % (n - 1), rest = ids.slice(1), rot = [ids[0], ...rest.slice(r), ...rest.slice(0, r)];
+    W.push({week: w, play_date: addDays(start, 7 * w), nine: w % 2 ? "back" : "front"});
+    let slot = 0;
+    for (let i = 0; i < n / 2; i++) if (rot[i] && rot[n - 1 - i]) M.push({week: w, slot: slot++, home: rot[i], away: rot[n - 1 - i]});
+  }
+  return {weeks: W, matches: M};
+}
+const weekKeys = lg => Object.keys(lg.weeks).map(Number).sort((a, b) => a - b);
+function curWeek(lg){
+  const ks = weekKeys(lg); if (ks.includes(V.week)) return V.week;
+  const today = isoOf(new Date()); return ks.find(w => lg.weeks[w].date >= today) ?? ks[ks.length - 1] ?? 0;
+}
+const weekMatches = lg => lgMatches(lg).filter(m => m.week === curWeek(lg)).sort((a, b) => a.slot - b.slot);
+const curMatch = lg => { const ms = weekMatches(lg); return ms.find(m => m.id === V.match) || ms[0] || null; };
+
+const lgStore = {
+  async create(name){
+    needOrganizer(); const c = course();
+    const row = {id: crypto.randomUUID(), name, low_pct: 35, high_pct: 15, par: c.par, si: c.si, created_at: new Date().toISOString()};
+    await run(sb.from("leagues").insert(row)); applyChange("leagues", row); queueChanged(); return row.id;
+  },
+  async del(id){
+    needOrganizer(); await run(sb.from("leagues").delete().eq("id", id));
+    Object.values(S.lgMatches).filter(m => m.lg === id).forEach(m => { waitingFor(m).forEach(it => qDrop(qKey(it))); delete S.entries[m.id]; delete S.lgMatches[m.id]; });
+    for (const k of ["lgWeeks", "lgTeams"]) for (const [x, o] of Object.entries(S[k])) if (o.lg === id) delete S[k][x];
+    delete S.leagues[id]; queueChanged();
+  },
+  async addTeam(lg, name, p){
+    needOrganizer(); const row = {id: crypto.randomUUID(), league_id: lg.id, name, p1: p[0], p2: p[1], created_at: new Date().toISOString()};
+    await run(sb.from("league_teams").insert(row)); applyChange("league_teams", row); queueChanged();
+  },
+  async rmTeam(id){ needOrganizer(); await run(sb.from("league_teams").delete().eq("id", id)); delete S.lgTeams[id]; queueChanged(); },
+  async schedule(lg, weeks, start, low, high){
+    needOrganizer(); const c = course(), s = buildSchedule(lg.teams.map(t => t.id), weeks, start);
+    const upd = {low_pct: low, high_pct: high, par: c.par, si: c.si};
+    await run(sb.from("leagues").update(upd).eq("id", lg.id));
+    await run(sb.from("league_weeks").insert(s.weeks.map(w => ({...w, league_id: lg.id}))));
+    try { await run(sb.from("league_matches").insert(s.matches.map(m => ({...m, league_id: lg.id})))); }
+    catch (e){ await sb.from("league_weeks").delete().eq("league_id", lg.id); throw e; }
+    await loadAll(); queueChanged();
+  },
+  async clearSchedule(id){
+    needOrganizer(); await run(sb.from("league_weeks").delete().eq("league_id", id));
+    for (const k of ["lgWeeks", "lgMatches"]) for (const [x, o] of Object.entries(S[k])) if (o.lg === id) delete S[k][x];
+    queueChanged();
+  },
+  async week(lg, w, upd){
+    needOrganizer(); await run(sb.from("league_weeks").update(upd).eq("league_id", lg.id).eq("week", w));
+    const o = S.lgWeeks[`${lg.id}:${w}`], {play_date, ...rest} = upd; Object.assign(o, rest, play_date ? {date: play_date} : {}); queueChanged();
+  },
+  async sub(m, side, i, pid){
+    needOrganizer(); await run(sb.from("league_matches").update({[side + (i + 1)]: pid}).eq("id", m.id));
+    S.lgMatches[m.id].subs[side][i] = pid; queueChanged();
+  },
+};
+function lgScore(lg, m, side, h, entry, v){
+  if (!S.organizer) return;
+  enqueue({k: "l", id: m.id, side, h, entry, v, hcp: matchHcp(lg, m)}); // handicaps freeze with the first score
+  renderStatus();
+  if (lgSig() !== lgLast) render(); else fillLeague();
+}
+
+/* views */
+const teamLine = pids => pids.map(p => esc(playerName(p))).join(" &amp; ");
+function vLeague(){
+  const all = leaguesSorted(), lg = curLeague(), adm = S.organizer;
+  const form = `<div class="panel"><h2>Start a league</h2><form class="row" id="lgNewForm">
+      <label class="f" for="lgName" style="flex:1 1 220px">League name<input id="lgName" value="Thursday Night Scramble" required></label>
+      <button class="primary" type="submit">Create league</button></form></div>`;
+  if (!lg) return `<div class="stack"><div><h1>Thursday League</h1><p class="lede">Two-player teams, nine holes, head to head. Ten points a match: one per hole and one for the lower total after strokes.</p></div>${adm ? form : `<div class="empty">${CUP}<b>No league yet</b>The season shows up here once the admin sets it up.</div>`}</div>`;
+  const picker = all.length > 1 ? `<label class="f" for="lgSel">League<select id="lgSel">${all.map(l => `<option value="${esc(l.id)}"${l.id === lg.id ? " selected" : ""}>${esc(l.name)}</option>`).join("")}</select></label>` : "";
+  const nW = weekKeys(lg).length;
+  const head = `<div class="row" style="justify-content:space-between;align-items:flex-start"><div><div class="eyebrow">${lg.teams.length} team${lg.teams.length === 1 ? "" : "s"}${nW ? ` · ${nW} week${nW === 1 ? "" : "s"}` : ""}</div><h1>${esc(lg.name)}</h1>
+      <p class="lede">Two-player teams, nine holes, 10 points a match: one per hole and one for the lower total after strokes. Ties after strokes split the point.</p></div><div class="row">${picker}</div></div>`;
+  const danger = adm ? `<div class="row">${nW && !lgStarted(lg) ? confirmBtn("lgclear", "Clear schedule", "") : ""}${confirmBtn("lgdelete", "Delete league", "danger")}</div><details class="panel"><summary>Start another league</summary><div style="margin-top:12px">${form}</div></details>` : "";
+  return `<div class="stack">${head}${nW ? lgSeason(lg) : lgSetup(lg)}${danger}</div>`;
+}
+function lgSetup(lg){
+  const n = lg.teams.length, once = n % 2 ? n : n - 1;
+  const teams = n ? `<div class="teams">${lg.teams.map(t => `<div class="team"><header class="stripes"><span class="tn">${esc(t.name)}</span><span class="small num">team hcp ${teamHcp(lg, t.p)}</span></header>
+      <ol>${t.p.map(p => `<li><span class="nm">${esc(playerName(p))}</span><span class="num muted">${esc(S.players[keyOf(p)]?.handicap ?? "–")}</span></li>`).join("")}${S.organizer ? `<li><button class="link" data-lg="rmteam" data-id="${esc(t.id)}">Remove team</button></li>` : ""}</ol></div>`).join("")}</div>` : `<div class="empty">${CUP}<b>No teams yet</b>${S.organizer ? "Pair up two players from your roster above." : "Teams show up here once the admin adds them."}</div>`;
+  if (!S.organizer) return teams;
+  const used = new Set(lg.teams.flatMap(t => t.p));
+  const free = Object.values(S.players).filter(p => !used.has(p.playerId)).sort((a, b) => a.name.localeCompare(b.name));
+  const opts = `<option value="">Choose a player</option>` + free.map(p => `<option value="${esc(p.playerId)}">${esc(p.name)} (${esc(p.handicap)})</option>`).join("");
+  return `<div class="grid2"><div class="panel"><h2>Add a team</h2>
+      ${free.length >= 2 ? `<form class="stack" id="lgTeamForm" style="gap:12px">
+        <label class="f" for="lgP1">Player 1<select id="lgP1" required>${opts}</select></label>
+        <label class="f" for="lgP2">Player 2<select id="lgP2" required>${opts}</select></label>
+        <label class="f" for="lgTn">Team name (optional)<input id="lgTn" placeholder="Uses last names if left blank"></label>
+        <div><button class="primary" type="submit">Add team</button></div></form>` : `<p class="muted">Fewer than two players are free. Add more on the <a href="#roster" style="color:inherit">Roster</a> tab.</p>`}
+    </div>
+    <div class="panel"><h2>Schedule</h2><form class="stack" id="lgSchedForm" style="gap:12px">
+        <div class="row"><label class="f" for="lgStart">First night<input type="date" id="lgStart" value="${nextThursday()}" required></label>
+        <label class="f" for="lgWeeks">Weeks<input type="number" id="lgWeeks" min="1" max="40" value="${Math.max(1, once)}" style="width:90px" required></label></div>
+        <div class="row"><label class="f" for="lgLow">Lower handicap %<input type="number" id="lgLow" min="0" max="100" value="${lg.lowPct}" style="width:110px" required></label>
+        <label class="f" for="lgHigh">Higher handicap %<input type="number" id="lgHigh" min="0" max="100" value="${lg.highPct}" style="width:110px" required></label></div>
+        <p class="small muted" style="margin:0">Team handicap uses these shares of each player's nine-hole handicap, which is half the roster number. 35 and 15 are placeholders until the league confirms its rule.</p>
+        <p class="small muted" style="margin:0">${n < 2 ? "Add at least two teams first." : `In ${once} week${once === 1 ? "" : "s"}, every team plays every other team once.${n % 2 ? " One team has a bye each week." : ""} Nines alternate front and back.`} Par and stroke index are copied from the Course tab now, so check them first.</p>
+        <div><button class="primary" type="submit"${n < 2 ? " disabled" : ""}>Build schedule</button></div></form></div></div>${teams}`;
+}
+function lgBoardHtml(lg){
+  return `<div class="boardtitle"><b>Standings</b><span>Finished matches only</span></div><div class="scroll"><table>
+    <thead><tr><th>Pos</th><th>Team</th><th class="r">Points</th><th class="r">W-L-T</th></tr></thead><tbody>${lgStandings(lg).map(x => `<tr><td><span class="tile pos num">${x.tied ? "T" : ""}${x.pos}</span></td>
+      <td><div class="tname">${esc(x.t.name)}</div><div class="members">${teamLine(x.t.p)}</div></td><td class="r"><span class="tile num${x.pos === 1 && x.pts ? " lead" : ""}">${half(x.pts)}</span></td><td class="r num" style="white-space:nowrap">${x.w}-${x.l}-${x.d}</td></tr>`).join("")}</tbody></table></div>`;
+}
+const runText = r => r.done === 9 ? "Final" : r.done ? `${r.done} of 9 holes` : "Not started";
+function lgGamesHtml(lg){
+  const cur = curMatch(lg), ms = weekMatches(lg), bye = lg.teams.filter(t => !ms.some(m => m.h === t.id || m.a === t.id));
+  return ms.map(m => { const r = scoreMatch(lg, m); return `<button type="button" class="lgm" data-lg="match" data-id="${esc(m.id)}" aria-pressed="${m.id === cur?.id}">
+      <span>${esc(lgTeam(lg, m.h).name)}</span><b class="num">${r.done ? `${half(r.h)} – ${half(r.a)}` : "vs"}</b><span>${esc(lgTeam(lg, m.a).name)}</span><small>${runText(r)}</small></button>`; }).join("")
+    + (bye.length ? `<p class="small muted" style="margin:4px 0 0">Bye: ${bye.map(t => esc(t.name)).join(", ")}</p>` : "");
+}
+function lgSeason(lg){
+  const w = curWeek(lg), wk = lg.weeks[w], m = curMatch(lg), lock = weekMatches(lg).some(mStarted) ? " disabled" : "";
+  const opt = (v, l, now) => `<option value="${v}"${v === now ? " selected" : ""}>${l}</option>`;
+  const own = wk.format !== "scramble";
+  return `<div class="grid2"><div class="board stripes" id="lgBoard">${lgBoardHtml(lg)}</div>
+    <div class="panel"><h2>Matches</h2>
+      <div class="row" style="margin-bottom:12px"><label class="f" for="lgWeek" style="flex:1 1 180px">Week<select id="lgWeek">${weekKeys(lg).map(k => `<option value="${k}"${k === w ? " selected" : ""}>Week ${k + 1} · ${esc(niceDate(lg.weeks[k].date))}</option>`).join("")}</select></label>
+      ${S.organizer ? `<label class="f" for="lgDate">Move night<input type="date" id="lgDate" value="${esc(wk.date)}"></label>
+        <label class="f" for="lgNine">Nine<select id="lgNine"${lock}>${opt("front", "Front", wk.nine)}${opt("back", "Back", wk.nine)}</select></label>
+        <label class="f" for="lgFormat">Format<select id="lgFormat"${lock}>${Object.entries(FORMATS).map(([k, l]) => opt(k, l, wk.format)).join("")}</select></label>
+        ${own ? `<label class="f" for="lgCount">Team score<select id="lgCount"${lock}>${opt("best", "Better of the two", wk.counting)}${opt("both", "Both added", wk.counting)}</select></label>` : ""}` : ""}</div>
+      <p class="small muted" style="margin:0 0 10px">${FORMATS[wk.format]}, ${wk.nine} nine${own ? `, ${wk.counting === "both" ? "both scores count" : "better score counts"}` : ""}.${lock && S.organizer ? " Nine and format lock once a score is in." : ""}</p>
+      <div id="lgGames" class="lgms">${lgGamesHtml(lg)}</div></div></div>
+    ${m ? lgCard(lg, m) : ""}`;
+}
+function lgCard(lg, m){
+  const off = nineOf(lg, m), st = matchStrokes(lg, m), hc = matchHcp(lg, m), H = lgTeam(lg, m.h), A = lgTeam(lg, m.a), lock = mStarted(m), f = fmtOf(lg, m);
+  const ro = S.organizer ? "" : " readonly";
+  const box = (side, i, e, who, n) => `<div class="lgc"><input id="lg-${side}-${i}-${e}" data-lgs="${side}" data-i="${i}" data-e="${e}"${ro} inputmode="numeric" maxlength="2" autocomplete="off" aria-label="${esc(who)} hole ${off + i + 1}${n ? `, gets ${n} stroke${n > 1 ? "s" : ""}` : ""}">${n ? `<i title="Gets a stroke here" aria-hidden="true">${"●".repeat(n)}</i>` : ""}</div>`;
+  const cell = (side, i, t) => {
+    if (f === "scramble") return `<td>${box(side, i, "team", t.name, st[side][i])}</td>`;
+    const ps = matchPlayers(lg, m, side);
+    return `<td>${st[side][i] ? `<small style="color:var(--flag)">Team stroke ${"●".repeat(st[side][i])}</small>` : ""}<div class="lgpair">${ps.map((p, k) => `<label for="lg-${side}-${i}-p${k + 1}">${esc(shortName(p))}${box(side, i, "p" + (k + 1), playerName(p), st[side + "p"][k][i])}</label>`).join("")}</div>
+      ${f === "shamble" ? `<select class="lgdrive" id="lg-${side}-${i}-drive" data-drive="${side}" data-i="${i}" aria-label="Whose drive ${esc(t.name)} used on hole ${off + i + 1}"${S.organizer ? "" : " disabled"}><option value="">Drive?</option>${ps.map((p, k) => `<option value="${k + 1}">${esc(shortName(p))}</option>`).join("")}</select>` : ""}</td>`;
+  };
+  const playing = [...matchPlayers(lg, m, "h"), ...matchPlayers(lg, m, "a")];
+  const all = Object.values(S.players).sort((a, b) => a.name.localeCompare(b.name));
+  const subs = side => lgTeam(lg, m[side]).p.map((pid, i) => { const now = m.subs[side][i] || pid;
+    return S.organizer ? `<select id="lgsub-${side}-${i}" data-lgsub="${side}" data-i="${i}" aria-label="Who plays for ${esc(playerName(pid))}"${lock ? " disabled" : ""}><option value="">${esc(playerName(pid))}</option>${all.filter(p => p.playerId === now ? now !== pid : !playing.includes(p.playerId) && p.playerId !== pid).map(p => `<option value="${esc(p.playerId)}"${p.playerId === now ? " selected" : ""}>Sub: ${esc(p.name)}</option>`).join("")}</select>` : `<span>${esc(playerName(now))}${now !== pid ? ` <span class="muted">(sub for ${esc(playerName(pid))})</span>` : ""}</span>`; }).join("");
+  const s = n => `${n} stroke${n === 1 ? "" : "s"}`;
+  const note = f === "regular"
+    ? `Each player gets strokes on the hardest holes of this nine, marked ●, based on the lowest nine-hole handicap in the match: ${["h", "a"].flatMap(sd => matchPlayers(lg, m, sd).map((p, k) => `${esc(shortName(p))} ${st[sd + "n"][k]}`)).join(", ")}.`
+    : `${st.n ? `<b>${esc((st.side === "h" ? H : A).name)}</b> gets ${s(st.n)}, marked ● on the hardest holes of this nine.` : "Even handicaps, so no strokes in this match."} Team handicaps: ${hc.h} and ${hc.a}.`;
+  return `<div class="panel" id="lgCardWrap" style="padding:0"><div class="cardhead"><span class="tn">${esc(H.name)} <span class="muted">vs</span> ${esc(A.name)}</span><span class="pill num" id="lgRun"></span></div>
+    <p class="banner" style="margin:14px 14px 0">${note}</p>
+    <table class="lgcard"><thead><tr><th>Hole</th><th>${esc(H.name)}</th><th>${esc(A.name)}</th><th>Point</th></tr></thead><tbody>
+      ${[...Array(9).keys()].map(i => `<tr><td><b>${off + i + 1}</b><small>Par ${lg.par[off + i]}</small><small>SI ${lg.si[off + i]}</small></td>${cell("h", i, H)}${cell("a", i, A)}<td id="lgp-${i}"></td></tr>`).join("")}
+      <tr class="sum"><td><b>After strokes</b></td><td id="lgnh"></td><td id="lgna"></td><td id="lgp-o"></td></tr>
+      <tr class="sum big"><td><b>Points</b></td><td id="lgth"></td><td id="lgta"></td><td></td></tr></tbody></table>
+    <details style="padding:14px"><summary>Playing tonight, and subs</summary><p class="small muted">A sub plays this match only, with their own handicap, and the points stay with the team. Players and handicaps lock at the first score.</p><div class="grid2"><div class="lgsubs"><b>${esc(H.name)}</b>${subs("h")}</div><div class="lgsubs"><b>${esc(A.name)}</b>${subs("a")}</div></div></details>
+    <div id="lgLog"></div></div>`;
+}
+function lgLogHtml(lg, m){
+  const rows = Object.values(S.corrections).filter(c => c.match_id === m.id).sort((a, b) => b.id - a.id); if (!rows.length) return "";
+  const show = (c, v) => v == null ? "blank" : c.entry === "drive" ? esc(entryWho({id: m.id, side: c.side}, "p" + v)) : v;
+  return `<div style="padding:0 14px 14px"><h3 style="margin-bottom:4px">Changes after the match finished</h3><ul class="lglog">${rows.map(c => `<li><b>${esc(entryWho({id: m.id, side: c.side}, c.entry === "drive" ? "team" : c.entry))}</b>, ${c.entry === "drive" ? "drive on " : ""}hole ${nineOf(lg, m) + c.hole}: ${show(c, c.old_value)} → <b>${show(c, c.new_value)}</b><br><span class="muted">${esc(c.changed_by_email || "Unknown")} · ${new Date(c.changed_at).toLocaleString([], {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"})}</span></li>`).join("")}</ul></div>`;
+}
+// Structure signature: while it holds, updates patch in place so typing isn't interrupted
+let lgLast = "";
+function lgSig(){
+  const lg = curLeague(); if (!lg || !weekKeys(lg).length) return "";
+  const m = curMatch(lg); if (!m) return "";
+  return JSON.stringify([S.organizer, lg, m.id, m.subs, matchHcp(lg, m), mStarted(m), weekMatches(lg).some(mStarted), lgStarted(lg), leaguesSorted().map(l => l.name), matchPlayers(lg, m, "h").concat(matchPlayers(lg, m, "a")).map(playerName), V.confirm]);
+}
+function fillLeague(){
+  const lg = curLeague(), m = lg && curMatch(lg); if (!m || !$("#lgCardWrap")) return;
+  const r = scoreMatch(lg, m), H = lgTeam(lg, m.h).name, A = lgTeam(lg, m.a).name;
+  document.querySelectorAll("#lgCardWrap [data-lgs]").forEach(el => { if (el !== document.activeElement) el.value = val(m, el.dataset.lgs, +el.dataset.i, el.dataset.e) ?? ""; });
+  document.querySelectorAll("#lgCardWrap [data-drive]").forEach(el => { el.value = val(m, el.dataset.drive, +el.dataset.i, "drive") ?? ""; });
+  const who = w => w == null ? "" : w === 1 ? H : w === 0 ? A : "Split";
+  r.holes.forEach((w, i) => $("#lgp-" + i).textContent = who(w));
+  $("#lgp-o").textContent = who(r.overall);
+  $("#lgnh").textContent = r.done ? r.nh : ""; $("#lgna").textContent = r.done ? r.na : "";
+  $("#lgth").textContent = half(r.h); $("#lgta").textContent = half(r.a);
+  $("#lgRun").textContent = runText(r) + waitText(waitingFor(m).length);
+  $("#lgBoard").innerHTML = lgBoardHtml(lg);
+  const f = document.activeElement?.dataset?.lg === "match" ? document.activeElement.dataset.id : null;
+  $("#lgGames").innerHTML = lgGamesHtml(lg);
+  if (f) document.querySelector(`[data-lg="match"][data-id="${CSS.escape(f)}"]`)?.focus();
+  $("#lgLog").innerHTML = lgLogHtml(lg, m);
+}
+
+/* league actions */
+async function lgConfirmed(key){
+  const lg = curLeague(); if (!lg) return;
+  if (key === "lgdelete"){ await lgStore.del(lg.id); V.leagueId = null; toast("League deleted"); }
+  else { if (lgStarted(lg)) return; await lgStore.clearSchedule(lg.id); toast("Schedule cleared"); }
+  V.week = V.match = null;
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-lg]"); if (!b) return;
+  if (b.dataset.lg === "match"){ V.match = b.dataset.id; render(); $("#lgCardWrap")?.scrollIntoView({block: "start", behavior: "smooth"}); }
+  else if (b.dataset.lg === "rmteam"){ try { await lgStore.rmTeam(b.dataset.id); } catch (err){ toast(errMsg(err)); } }
+});
+document.addEventListener("submit", async e => {
+  const f = e.target, lg = curLeague();
+  try {
+    if (f.id === "lgNewForm"){
+      V.leagueId = await lgStore.create(f.querySelector("#lgName").value.trim() || "Thursday League"); V.week = V.match = null; lsSet("skins-league", V.leagueId); toast("League created");
+    } else if (f.id === "lgTeamForm" && lg){
+      const p = [$("#lgP1").value, $("#lgP2").value]; if (p[0] === p[1]){ toast("Pick two different players"); return; }
+      const last = x => playerName(x).replace(/\s*\(.*\)$/, "").split(/\s+/).pop();
+      await lgStore.addTeam(lg, $("#lgTn").value.trim() || p.map(last).join(" / "), p); toast("Team added");
+    } else if (f.id === "lgSchedForm" && lg && lg.teams.length > 1){
+      const pct = id => Math.max(0, Math.min(100, Number($(id).value) || 0));
+      V.week = V.match = null;
+      await lgStore.schedule(lg, Math.max(1, Math.min(40, Math.round(Number($("#lgWeeks").value)) || 1)), $("#lgStart").value, pct("#lgLow"), pct("#lgHigh")); toast("Schedule built");
+    }
+  } catch (err){ toast(errMsg(err)); }
+});
+document.addEventListener("input", e => {
+  const t = e.target; if (!t.matches("[data-lgs]")) return;
+  t.value = t.value.replace(/\D/g, "").slice(0, 2);
+  const lg = curLeague(), m = lg && curMatch(lg); if (m) lgScore(lg, m, t.dataset.lgs, +t.dataset.i, t.dataset.e, Number(t.value) || null);
+});
+document.addEventListener("focusin", e => { if (e.target.matches?.("[data-lgs]")) e.target.select(); });
+document.addEventListener("keydown", e => {
+  const t = e.target; if (e.key !== "Enter" || !t.matches?.("[data-lgs]")) return; e.preventDefault();
+  const all = [...document.querySelectorAll("#lgCardWrap [data-lgs]")]; all[all.indexOf(t) + 1]?.focus();
+});
+document.addEventListener("change", async e => {
+  const t = e.target; if (route() !== "league") return; const lg = curLeague(); if (!lg) return;
+  const w = curWeek(lg), m = curMatch(lg);
+  try {
+    if (t.id === "lgSel"){ V.leagueId = t.value; lsSet("skins-league", t.value); V.week = V.match = null; render(); }
+    else if (t.id === "lgWeek"){ V.week = +t.value; V.match = null; render(); }
+    else if (t.id === "lgDate" && t.value){ V.week = w; await lgStore.week(lg, w, {play_date: t.value}); toast("Night moved"); }
+    else if (t.id === "lgNine") await lgStore.week(lg, w, {nine: t.value});
+    else if (t.id === "lgFormat") await lgStore.week(lg, w, {format: t.value});
+    else if (t.id === "lgCount") await lgStore.week(lg, w, {counting: t.value});
+    else if (t.dataset.lgsub){ await lgStore.sub(m, t.dataset.lgsub, +t.dataset.i, t.value || null); toast("Lineup updated"); }
+    else if (t.dataset.drive) lgScore(lg, m, t.dataset.drive, +t.dataset.i, "drive", Number(t.value) || null);
+  } catch (err){ toast(errMsg(err)); render(); }
+});
+
 window.addEventListener("hashchange", () => { V.confirm = null; render(); if (route() === "scores") patchScorecard(); });
 const origRender = render;
-render = function(){ origRender(); if (route() === "scores" && $("#scoreCard")) patchScorecard(); };
+render = function(){ origRender(); if (route() === "scores" && $("#scoreCard")) patchScorecard(); $("#roundSel").parentElement.hidden = route() === "league"; lgLast = route() === "league" ? lgSig() : ""; if (route() === "league") fillLeague(); };
 boot();
 })();
 </script>
